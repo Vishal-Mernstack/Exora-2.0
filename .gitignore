@@ -12,13 +12,24 @@ node_modules
 tsconfig.tsbuildinfo
 
 # Environment / secret files (never commit)
+# Templates (.env.example) are safe; local files with real values are not.
 .env
 .env.*
+.env.local
+.env.*.local
 !.env.example
 *.pem
 *.key
 *.p12
 *.pfx
+*.crt
+*.cer
+.htpasswd
+.netrc
+credentials.json
+service-account*.json
+id_rsa*
+id_ed25519*
 dist
 dist-ssr
 .output
