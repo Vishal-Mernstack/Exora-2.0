@@ -1,4 +1,17 @@
-# Under Five
+# Exora 2.0
+
+This branch contains two independent Next.js applications.
+
+| Directory | Application | Storage |
+| --- | --- | --- |
+| [serverless-crm/](serverless-crm/README.md) | CRM with sign-in, department access, leads, tasks and summaries | MongoDB |
+| Repository root | Original NEXUS ERP demo | Sample data in the browser |
+
+For the CRM, run `cd serverless-crm` and follow the [setup guide](serverless-crm/README.md). Set the Vercel Root Directory to `serverless-crm` for this branch. Keep real data out of the demo.
+
+## Original project notes
+
+### Under Five
 
 make it under 5$
 

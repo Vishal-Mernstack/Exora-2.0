@@ -1,0 +1,33 @@
+name: CRM checks
+on:
+  push:
+    paths:
+      - 'serverless-crm/**'
+      - '.github/workflows/serverless-crm.yml'
+  pull_request:
+    paths:
+      - 'serverless-crm/**'
+      - '.github/workflows/serverless-crm.yml'
+permissions:
+  contents: read
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: serverless-crm
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: serverless-crm/package-lock.json
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+        env:
+          NEXT_TELEMETRY_DISABLED: '1'
+      - run: npm run smoke
+      - run: npm audit --omit=dev --audit-level=high
