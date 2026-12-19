@@ -14,6 +14,11 @@ jobs:
   checks:
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    services:
+      mongo:
+        image: mongo:7.0
+        ports:
+          - '127.0.0.1:27017:27017'
     defaults:
       run:
         working-directory: serverless-crm
@@ -26,6 +31,8 @@ jobs:
           cache-dependency-path: serverless-crm/package-lock.json
       - run: npm ci
       - run: npm test
+      - name: Verify MongoDB validators and summary isolation on a temporary local database
+        run: node --conditions=react-server tests/mongo.integration.mjs
       - run: npm run build
         env:
           NEXT_TELEMETRY_DISABLED: '1'

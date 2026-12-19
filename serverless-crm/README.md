@@ -24,7 +24,7 @@ cp .env.example .env.local
 
 Windows PowerShell: `Copy-Item .env.example .env.local`.
 
-Set the MongoDB connection string, database name, one-time admin email and a strong temporary password in .env.local. Use a restricted database user for this database; do not use a MongoDB cluster admin credential. Set Atlas network access appropriately (never assume a publicly reachable DB is safe just because the app is serverless).
+Set the MongoDB connection string, database name, one-time admin email and a strong temporary password in .env.local. See the [database guide](DATABASE.md) for setup and runtime permissions. Use a restricted database user for this database. Do not use a MongoDB cluster admin credential. Set Atlas network access appropriately (never assume a publicly reachable DB is safe just because the app is serverless).
 
 ```sh
 npm run setup
@@ -33,14 +33,23 @@ npm run dev
 
 Open http://localhost:3000. Sign in with your bootstrap admin credentials, change your password, sign in again, then create employees and managers from Team. Remove BOOTSTRAP_ADMIN_EMAIL and BOOTSTRAP_ADMIN_PASSWORD from .env.local after success. Never upload them to Vercel. The setup script creates indexes/departments and will not overwrite an existing admin.
 
-## Optional external AI
+## OpenRouter cloud summaries
 
-The existing standalone adapter targets OpenRouter. Keep it disabled while the repository uses the Lovable gateway policy in [AGENTS.md](../AGENTS.md). Before enabling an external provider, align the adapter and the project policy. No external AI service is required for normal use.
-By default the deterministic report is enabled with zero LLM calls. Only after the organization approves sending aggregate operational counts externally:
-- Create an OpenRouter API key with an appropriate spending limit.
-- Set AI_ENABLED=true, OPENROUTER_API_KEY, AI_MODEL=openrouter/free (or an available chat model whose exact ID ends in :free), AI_DAILY_LIMIT=10.
-- The application rejects paid model IDs; no paid fallback is configured. Provider free availability, quota, terms and data handling may change. Review privacy/retention before enabling.
-- Cached summaries are scoped and keyed by metrics/model and expire after 15 minutes. No automatic polling or background jobs. Max 3 generation attempts per user per hour and configurable global cap per UTC day (default 10). If unavailable, the deterministic report remains.
+After the database and user account are ready, add one server variable to `.env.local` or `.env` in this directory. For Vercel, set it under Project Settings → Environment Variables. Use the [OpenRouter key page](https://openrouter.ai/keys). Never put a real key in the template or a public variable.
+
+```dotenv
+OPENROUTER_API_KEY=your_private_key_here
+```
+
+Restart the development server or redeploy. If upgrading from the older example, delete the old `AI_ENABLED=false` line to opt in. An explicit false disables requests even with a key. The old `AI_MODEL` value is ignored. Leave the key unset for local summaries only.
+
+1. Sign in as an admin or department manager. Open **Overview → Executive brief**. Employees always get their own calculated summary.
+2. When there are two or more action types, select **Prioritize with AI**. For a test workspace, create an overdue open task and a lead awaiting a callback. Loading a page never spends a request.
+3. The server sends scoped numerical counts and fixed action codes. It sends no staff identifiers, customer fields, notes or credentials in the prompt. GPT-OSS chooses the order of two eligible actions. The server formats those actions alongside database totals, without exposing arbitrary generated text.
+4. Only `openai/gpt-oss-20b:free` is requested. Price ceilings are zero, alternate providers are disabled, and the request excludes providers flagged for data collection. If a matching route is unavailable, or if generation fails, the local brief remains. Review provider terms before sharing even aggregate data.
+5. The service reuses successful priorities for 15 minutes by scope, counts and date. It limits attempts to three per user per hour and 20 total per UTC day. Optional `AI_DAILY_LIMIT` accepts 1–50. Zero turns off generation. Provider quotas are separate. Repeated calls do not retry automatically.
+
+The CRM uses its own OpenRouter integration. No changes are required to the original browser demo. For an access warning, check the project environment and key. A limit notice can indicate app or provider throttling. When a response cannot be verified, the next manual request can try again.
 
 ## Vercel deployment
 
@@ -72,7 +81,7 @@ npm run smoke
 npm audit --omit=dev
 ```
 
-14 pure-unit assertions check role scopes, cross-department assignments, invalid inputs, aggregate summaries, password hashing and opaque token generation. Production build and unauthenticated HTTP redirects/CSP/login page were smoke-tested. There is no live Atlas credential, so authenticated integration, concurrency, backup/restore and real external LLM output are not verified. Do not use confidential customer/HR data before completing those checks.
+The test suite checks authorization, database configuration, schema preflight and AI behavior with simulated provider responses. CI uses a disposable local MongoDB for migration and concurrency checks. The smoke test covers anonymous redirects, login and headers. Successful tests do not verify production Atlas permissions, live model availability, recovery or capacity.
 
 MVP intentionally uses custom minimal DB sessions to avoid an additional identity bill. For production review, add MFA, secure password reset/recovery and administrative account recovery, central audit/alerting, immutable audit retention, DB least-privilege and backups. Task reassignment and lost-account recovery are not exposed; handle through authorized admin ops until implemented. Manager accounts cannot alter other user roles. Lead/task lists paginate up to 30 records, team/assignee selectors cover up to 300 accounts. No load test has yet established capacity for 200 simultaneous users.
 
@@ -80,6 +89,6 @@ Read:
 - https://vercel.com/legal/terms
 - https://vercel.com/pricing
 - https://www.mongodb.com/docs/atlas/reference/free-shared-limitations/
-- https://openrouter.ai/collections/free-models/
+- https://openrouter.ai/openai/gpt-oss-20b:free
 - https://nextjs.org/docs/app/guides/authentication
 - https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html
