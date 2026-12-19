@@ -1,0 +1,16 @@
+import {test} from 'node:test';import assert from 'node:assert/strict';
+import {scope,canAssign,canManage,assertRole,enumField,versionField,validId,emailField,passwordField,validDay,dayKey,deterministicBrief,LEAD_STATES} from '../lib/policy.mjs';
+const admin={id:'a',active:true,role:'admin',departmentId:'sales'},manager={id:'m',active:true,role:'manager',departmentId:'sales'},employee={id:'e',active:true,role:'employee',departmentId:'sales'};
+const other={...employee,departmentId:'finance'};
+test('admin can see organization',()=>assert.deepEqual(scope(admin),{}));
+test('manager scope is department only',()=>assert.deepEqual(scope(manager),{departmentId:'sales'}));
+test('staff scope is department AND owner',()=>assert.deepEqual(scope(employee),{departmentId:'sales',ownerId:'e'}));
+test('unknown, disabled and missing department rejected',()=>{for(const u of [null,{...employee,active:false},{...employee,role:'owner'},{...employee,departmentId:null}])assert.throws(()=>scope(u));});
+test('employee cannot manage or assign',()=>{assert.equal(canManage(employee),false);assert.equal(canAssign(employee,other),false)});
+test('manager can assign to same department only',()=>{assert.equal(canAssign(manager,employee),true);assert.equal(canAssign(manager,other),false)});
+test('admin can assign across departments but not to inactive staff',()=>{assert.equal(canAssign(admin,other),true);assert.equal(canAssign(admin,{...employee,active:false}),false)});
+test('role assertions fail closed',()=>{assert.throws(()=>assertRole(manager,'admin'));assert.throws(()=>assertRole(employee,'admin','manager'));assert.doesNotThrow(()=>assertRole(admin,'admin'))});
+test('invalid IDs and inputs rejected',()=>{assert.throws(()=>validId('{"$ne":null}'));assert.throws(()=>validId({$ne:null}));assert.equal(validId('a'.repeat(24)),'a'.repeat(24));assert.throws(()=>enumField('unknown',LEAD_STATES));assert.throws(()=>versionField('-1'));assert.throws(()=>versionField('1.2'));assert.equal(versionField('2'),2)});
+test('email normalization, password limits and calendar validation',()=>{assert.equal(emailField(' HELLO@EXAMPLE.COM '),'hello@example.com');assert.throws(()=>emailField('bad'));assert.throws(()=>passwordField('too short'));assert.throws(()=>passwordField('a'.repeat(129)));assert.throws(()=>validDay('2026-02-30'));assert.equal(validDay('2026-02-28'),'2026-02-28');assert.equal(dayKey(new Date('2026-12-15T20:00Z')),'2026-12-16')});
+test('report is calculated without division by zero',()=>{const m={tasks:{open:0,in_progress:0,completed:0},leads:{untouched:0,callback:0,interested:0,not_interested:0,converted:0},overdue:0};assert.match(deterministicBrief(m),/0%/);assert.doesNotMatch(deterministicBrief(m),/NaN|Infinity/)});
+test('summary reflects real input counts',()=>{const m={tasks:{open:5,in_progress:3,completed:2},leads:{untouched:1,callback:4,interested:0,not_interested:0,converted:1},overdue:3};assert.match(deterministicBrief(m),/2 completed \(20%\)/);assert.match(deterministicBrief(m),/3 open or in-progress/);assert.match(deterministicBrief(m),/4 awaiting callbacks/)});
