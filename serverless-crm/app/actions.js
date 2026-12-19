@@ -1,141 +1,339 @@
-'use server';
-import { redirect } from 'next/navigation';
-import { revalidatePath } from 'next/cache';
-import { requireUser,createSession,destroySession,rateLimit,loginFingerprint } from '../lib/server/auth.js';
-import { db,oid,safeUser,audit } from '../lib/server/db.js';
-import { hashPassword,verifyPassword } from '../lib/crypto.mjs';
-import { scope,canManage,canAssign,assertRole,textField,emailField,passwordField,validId,validDay,enumField,versionField,LEAD_STATES,TASK_STATES } from '../lib/policy.mjs';
-import { summaryFor } from '../lib/server/ai.js';
+"use server";
+import { redirect } from "next/navigation";
+import { revalidatePath } from "next/cache";
+import {
+  requireUser,
+  createSession,
+  destroySession,
+  rateLimit,
+  loginFingerprint,
+} from "../lib/server/auth.js";
+import { db, oid, safeUser, audit } from "../lib/server/db.js";
+import { hashPassword, verifyPassword } from "../lib/crypto.mjs";
+import {
+  scope,
+  canManage,
+  canAssign,
+  assertRole,
+  textField,
+  emailField,
+  passwordField,
+  validId,
+  validDay,
+  enumField,
+  versionField,
+  LEAD_STATES,
+  TASK_STATES,
+} from "../lib/policy.mjs";
+import { summaryFor } from "../lib/server/ai.js";
 
-function go(path,status){revalidatePath(path);redirect(path+'?notice='+status)}
-async function change(path,handler){
- let status='saved';
- try{await handler()}catch{status='failed'}
- go(path,status);
+function go(path, status) {
+  revalidatePath(path);
+  redirect(path + "?notice=" + status);
 }
-export async function login(form){
- let user;
- try{
-  const email=emailField(form.get('email')),password=passwordField(form.get('password'));
-  const ip=await loginFingerprint();
-  if(!await rateLimit('login-ip:'+ip,300,15*60000)||!await rateLimit('login-account:'+email,8,15*60000))throw new Error('Limit');
-  const doc=await (await db()).collection('users').findOne({email});
-  const verified=await verifyPassword(password,doc?.passwordHash);
-  if(!doc?.active||!verified)throw new Error('Invalid');
-  user=safeUser(doc);
-  await createSession(user);
- }catch{redirect('/login?notice=invalid')}
- redirect(user.needsPasswordChange?'/password':'/dashboard');
+async function change(path, handler) {
+  let status = "saved";
+  try {
+    await handler();
+  } catch {
+    status = "failed";
+  }
+  go(path, status);
 }
-export async function logout(){await destroySession();redirect('/login')}
-export async function changePassword(form){
- const user=await requireUser(true);
- let changed=false;
- try{
-   if(!await rateLimit('password:'+user.id,5,3600000))throw new Error('Limit');
-   const current=passwordField(form.get('current')),next=passwordField(form.get('next'));
-   const d=await db(),doc=await d.collection('users').findOne({_id:oid(user.id),active:true,authVersion:user.authVersion});
-   if(!doc||!await verifyPassword(current,doc.passwordHash)||current===next)throw new Error('Invalid');
-   const r=await d.collection('users').updateOne({_id:doc._id,active:true,authVersion:user.authVersion},{$set:{passwordHash:await hashPassword(next),needsPasswordChange:false},$inc:{authVersion:1}});
-   if(r.modifiedCount!==1)throw new Error('Conflict');
-   await d.collection('sessions').deleteMany({userId:user.id});
-   await destroySession();
-   changed=true;
- }catch{}
- if(!changed)redirect('/password?notice=failed');
- redirect('/login?notice=password');
+export async function login(form) {
+  let user;
+  try {
+    const email = emailField(form.get("email")),
+      password = passwordField(form.get("password"));
+    const ip = await loginFingerprint();
+    if (
+      !(await rateLimit("login-ip:" + ip, 300, 15 * 60000)) ||
+      !(await rateLimit("login-account:" + email, 8, 15 * 60000))
+    )
+      throw new Error("Limit");
+    const doc = await (await db()).collection("users").findOne({ email });
+    const verified = await verifyPassword(password, doc?.passwordHash);
+    if (!doc?.active || !verified) throw new Error("Invalid");
+    user = safeUser(doc);
+    await createSession(user);
+  } catch {
+    redirect("/login?notice=invalid");
+  }
+  redirect(user.needsPasswordChange ? "/password" : "/dashboard");
 }
-export async function addDepartment(form){
- const user=await requireUser();
- await change('/team',async()=>{
-  assertRole(user,'admin');
-  const name=textField(form.get('name'),60),key=name.toLowerCase();
-  const d=await db(),r=await d.collection('departments').insertOne({name,key,createdAt:new Date()});
-  await audit(d,user,'department.created',r.insertedId);
- });
+export async function logout() {
+  await destroySession();
+  redirect("/login");
 }
-export async function addUser(form){
- const user=await requireUser();
- await change('/team',async()=>{
-   assertRole(user,'admin');
-   const name=textField(form.get('name'),80),email=emailField(form.get('email')),password=passwordField(form.get('password')),role=enumField(form.get('role'),['manager','employee']),departmentId=validId(form.get('departmentId'));
-   const d=await db();
-   if(!await d.collection('departments').findOne({_id:oid(departmentId)}))throw new Error('Department missing');
-   const result=await d.collection('users').insertOne({name,email,passwordHash:await hashPassword(password),role,departmentId,active:true,needsPasswordChange:true,authVersion:1,createdAt:new Date()});
-   await audit(d,user,'user.created',result.insertedId);
- });
+export async function changePassword(form) {
+  const user = await requireUser(true);
+  let changed = false;
+  try {
+    if (!(await rateLimit("password:" + user.id, 5, 3600000))) throw new Error("Limit");
+    const current = passwordField(form.get("current")),
+      next = passwordField(form.get("next"));
+    const d = await db(),
+      doc = await d
+        .collection("users")
+        .findOne({ _id: oid(user.id), active: true, authVersion: user.authVersion });
+    if (!doc || !(await verifyPassword(current, doc.passwordHash)) || current === next)
+      throw new Error("Invalid");
+    const r = await d
+      .collection("users")
+      .updateOne(
+        { _id: doc._id, active: true, authVersion: user.authVersion },
+        {
+          $set: { passwordHash: await hashPassword(next), needsPasswordChange: false },
+          $inc: { authVersion: 1 },
+        },
+      );
+    if (r.modifiedCount !== 1) throw new Error("Conflict");
+    await d.collection("sessions").deleteMany({ userId: user.id });
+    await destroySession();
+    changed = true;
+  } catch {}
+  if (!changed) redirect("/password?notice=failed");
+  redirect("/login?notice=password");
 }
-export async function deactivateUser(form){
- const user=await requireUser();
- await change('/team',async()=>{
-   assertRole(user,'admin');
-   const id=validId(form.get('id')),d=await db();
-   if(id===user.id)throw new Error('Forbidden');
-   const r=await d.collection('users').updateOne({_id:oid(id),role:{$in:['manager','employee']},active:true},{$set:{active:false},$inc:{authVersion:1}});
-   if(r.modifiedCount!==1)throw new Error('Missing');
-   await d.collection('sessions').deleteMany({userId:id});
-   await audit(d,user,'user.deactivated',id);
- });
+export async function addDepartment(form) {
+  const user = await requireUser();
+  await change("/team", async () => {
+    assertRole(user, "admin");
+    const name = textField(form.get("name"), 60),
+      key = name.toLowerCase();
+    const d = await db(),
+      r = await d.collection("departments").insertOne({ name, key, createdAt: new Date() });
+    await audit(d, user, "department.created", r.insertedId);
+  });
 }
-async function targetUser(user,d,value){
- const doc=await d.collection('users').findOne({_id:oid(value),active:true},{projection:{role:1,active:1,departmentId:1,name:1}});
- if(!doc||!canAssign(user,safeUser(doc)))throw new Error('Forbidden');
- return doc;
+export async function addUser(form) {
+  const user = await requireUser();
+  await change("/team", async () => {
+    assertRole(user, "admin");
+    const name = textField(form.get("name"), 80),
+      email = emailField(form.get("email")),
+      password = passwordField(form.get("password")),
+      role = enumField(form.get("role"), ["manager", "employee"]),
+      departmentId = validId(form.get("departmentId"));
+    const d = await db();
+    if (!(await d.collection("departments").findOne({ _id: oid(departmentId) })))
+      throw new Error("Department missing");
+    const result = await d
+      .collection("users")
+      .insertOne({
+        name,
+        email,
+        passwordHash: await hashPassword(password),
+        role,
+        departmentId,
+        active: true,
+        needsPasswordChange: true,
+        authVersion: 1,
+        createdAt: new Date(),
+      });
+    await audit(d, user, "user.created", result.insertedId);
+  });
 }
-function history(user,kind,detail){return {at:new Date(),actorId:user.id,kind,...detail}}
-export async function createLead(form){
- const user=await requireUser();
- await change('/leads',async()=>{
-  if(!canManage(user))throw new Error('Forbidden');
-  const d=await db(),target=await targetUser(user,d,form.get('ownerId'));
-  const name=textField(form.get('name'),120),company=textField(form.get('company'),120,0),email=textField(form.get('email'),254,0),phone=textField(form.get('phone'),30,0);
-  if(email)emailField(email);
-  const now=new Date(),ownerId=String(target._id);
-  await d.collection('leads').insertOne({name,company,email,phone,ownerId,departmentId:target.departmentId,status:'untouched',version:1,createdAt:now,updatedAt:now,history:[history(user,'created',{ownerId,status:'untouched'})]});
- });
+export async function deactivateUser(form) {
+  const user = await requireUser();
+  await change("/team", async () => {
+    assertRole(user, "admin");
+    const id = validId(form.get("id")),
+      d = await db();
+    if (id === user.id) throw new Error("Forbidden");
+    const r = await d
+      .collection("users")
+      .updateOne(
+        { _id: oid(id), role: { $in: ["manager", "employee"] }, active: true },
+        { $set: { active: false }, $inc: { authVersion: 1 } },
+      );
+    if (r.modifiedCount !== 1) throw new Error("Missing");
+    await d.collection("sessions").deleteMany({ userId: id });
+    await audit(d, user, "user.deactivated", id);
+  });
 }
-export async function updateLead(form){
- const user=await requireUser();
- await change('/leads',async()=>{
-  const d=await db(),id=oid(form.get('id')),version=versionField(form.get('version')),status=enumField(form.get('status'),LEAD_STATES);
-  const before=await d.collection('leads').findOne({_id:id,...scope(user),version},{projection:{status:1}});
-  if(!before)throw new Error('Conflict or forbidden');
-  const result=await d.collection('leads').updateOne({_id:id,...scope(user),version},{$set:{status,updatedAt:new Date()},$inc:{version:1},$push:{history:{$each:[history(user,'status',{from:before.status,to:status})],$slice:-100}}});
-  if(result.modifiedCount!==1)throw new Error('Conflict or forbidden');
- });
+async function targetUser(user, d, value) {
+  const doc = await d
+    .collection("users")
+    .findOne(
+      { _id: oid(value), active: true },
+      { projection: { role: 1, active: 1, departmentId: 1, name: 1 } },
+    );
+  if (!doc || !canAssign(user, safeUser(doc))) throw new Error("Forbidden");
+  return doc;
 }
-export async function reassignLead(form){
- const user=await requireUser();
- await change('/leads',async()=>{
-  if(!canManage(user))throw new Error('Forbidden');
-  const d=await db(),id=oid(form.get('id')),version=versionField(form.get('version')),target=await targetUser(user,d,form.get('ownerId')),ownerId=String(target._id);
-  const before=await d.collection('leads').findOne({_id:id,...scope(user),version},{projection:{ownerId:1,status:1,departmentId:1}});
-  if(!before||before.ownerId===ownerId)throw new Error('Conflict or unchanged');
-  const result=await d.collection('leads').updateOne({_id:id,...scope(user),version},{$set:{ownerId,departmentId:target.departmentId,status:'untouched',updatedAt:new Date()},$inc:{version:1},$push:{history:{$each:[history(user,'reassigned',{fromOwnerId:before.ownerId,toOwnerId:ownerId,fromDepartmentId:before.departmentId,toDepartmentId:target.departmentId,from:before.status,to:'untouched'})],$slice:-100}}});
-  if(result.modifiedCount!==1)throw new Error('Conflict or forbidden');
- });
+function history(user, kind, detail) {
+  return { at: new Date(), actorId: user.id, kind, ...detail };
 }
-export async function createTask(form){
- const user=await requireUser();
- await change('/tasks',async()=>{
-  if(!canManage(user))throw new Error('Forbidden');
-  const d=await db(),target=await targetUser(user,d,form.get('ownerId')),title=textField(form.get('title'),160),dueDate=validDay(form.get('dueDate')),now=new Date(),ownerId=String(target._id);
-  await d.collection('tasks').insertOne({title,dueDate,ownerId,departmentId:target.departmentId,status:'open',version:1,createdAt:now,updatedAt:now,history:[history(user,'created',{ownerId,status:'open'})]});
- });
+export async function createLead(form) {
+  const user = await requireUser();
+  await change("/leads", async () => {
+    if (!canManage(user)) throw new Error("Forbidden");
+    const d = await db(),
+      target = await targetUser(user, d, form.get("ownerId"));
+    const name = textField(form.get("name"), 120),
+      company = textField(form.get("company"), 120, 0),
+      email = textField(form.get("email"), 254, 0),
+      phone = textField(form.get("phone"), 30, 0);
+    if (email) emailField(email);
+    const now = new Date(),
+      ownerId = String(target._id);
+    await d
+      .collection("leads")
+      .insertOne({
+        name,
+        company,
+        email,
+        phone,
+        ownerId,
+        departmentId: target.departmentId,
+        status: "untouched",
+        version: 1,
+        createdAt: now,
+        updatedAt: now,
+        history: [history(user, "created", { ownerId, status: "untouched" })],
+      });
+  });
 }
-export async function updateTask(form){
- const user=await requireUser();
- await change('/tasks',async()=>{
-  const d=await db(),id=oid(form.get('id')),version=versionField(form.get('version')),status=enumField(form.get('status'),TASK_STATES);
-  const before=await d.collection('tasks').findOne({_id:id,...scope(user),version},{projection:{status:1}});
-  if(!before)throw new Error('Conflict or forbidden');
-  const r=await d.collection('tasks').updateOne({_id:id,...scope(user),version},{$set:{status,updatedAt:new Date()},$inc:{version:1},$push:{history:{$each:[history(user,'status',{from:before.status,to:status})],$slice:-100}}});
-  if(r.modifiedCount!==1)throw new Error('Conflict or forbidden');
- });
+export async function updateLead(form) {
+  const user = await requireUser();
+  await change("/leads", async () => {
+    const d = await db(),
+      id = oid(form.get("id")),
+      version = versionField(form.get("version")),
+      status = enumField(form.get("status"), LEAD_STATES);
+    const before = await d
+      .collection("leads")
+      .findOne({ _id: id, ...scope(user), version }, { projection: { status: 1 } });
+    if (!before) throw new Error("Conflict or forbidden");
+    const result = await d
+      .collection("leads")
+      .updateOne(
+        { _id: id, ...scope(user), version },
+        {
+          $set: { status, updatedAt: new Date() },
+          $inc: { version: 1 },
+          $push: {
+            history: {
+              $each: [history(user, "status", { from: before.status, to: status })],
+              $slice: -100,
+            },
+          },
+        },
+      );
+    if (result.modifiedCount !== 1) throw new Error("Conflict or forbidden");
+  });
 }
-export async function generateSummary(){
- const user=await requireUser();
- let result;
- try{result=await summaryFor(user,true)}catch{}
- go('/dashboard',result?.source?.startsWith('AI')?'ai':'local');
+export async function reassignLead(form) {
+  const user = await requireUser();
+  await change("/leads", async () => {
+    if (!canManage(user)) throw new Error("Forbidden");
+    const d = await db(),
+      id = oid(form.get("id")),
+      version = versionField(form.get("version")),
+      target = await targetUser(user, d, form.get("ownerId")),
+      ownerId = String(target._id);
+    const before = await d
+      .collection("leads")
+      .findOne(
+        { _id: id, ...scope(user), version },
+        { projection: { ownerId: 1, status: 1, departmentId: 1 } },
+      );
+    if (!before || before.ownerId === ownerId) throw new Error("Conflict or unchanged");
+    const result = await d
+      .collection("leads")
+      .updateOne(
+        { _id: id, ...scope(user), version },
+        {
+          $set: {
+            ownerId,
+            departmentId: target.departmentId,
+            status: "untouched",
+            updatedAt: new Date(),
+          },
+          $inc: { version: 1 },
+          $push: {
+            history: {
+              $each: [
+                history(user, "reassigned", {
+                  fromOwnerId: before.ownerId,
+                  toOwnerId: ownerId,
+                  fromDepartmentId: before.departmentId,
+                  toDepartmentId: target.departmentId,
+                  from: before.status,
+                  to: "untouched",
+                }),
+              ],
+              $slice: -100,
+            },
+          },
+        },
+      );
+    if (result.modifiedCount !== 1) throw new Error("Conflict or forbidden");
+  });
+}
+export async function createTask(form) {
+  const user = await requireUser();
+  await change("/tasks", async () => {
+    if (!canManage(user)) throw new Error("Forbidden");
+    const d = await db(),
+      target = await targetUser(user, d, form.get("ownerId")),
+      title = textField(form.get("title"), 160),
+      dueDate = validDay(form.get("dueDate")),
+      now = new Date(),
+      ownerId = String(target._id);
+    await d
+      .collection("tasks")
+      .insertOne({
+        title,
+        dueDate,
+        ownerId,
+        departmentId: target.departmentId,
+        status: "open",
+        version: 1,
+        createdAt: now,
+        updatedAt: now,
+        history: [history(user, "created", { ownerId, status: "open" })],
+      });
+  });
+}
+export async function updateTask(form) {
+  const user = await requireUser();
+  await change("/tasks", async () => {
+    const d = await db(),
+      id = oid(form.get("id")),
+      version = versionField(form.get("version")),
+      status = enumField(form.get("status"), TASK_STATES);
+    const before = await d
+      .collection("tasks")
+      .findOne({ _id: id, ...scope(user), version }, { projection: { status: 1 } });
+    if (!before) throw new Error("Conflict or forbidden");
+    const r = await d
+      .collection("tasks")
+      .updateOne(
+        { _id: id, ...scope(user), version },
+        {
+          $set: { status, updatedAt: new Date() },
+          $inc: { version: 1 },
+          $push: {
+            history: {
+              $each: [history(user, "status", { from: before.status, to: status })],
+              $slice: -100,
+            },
+          },
+        },
+      );
+    if (r.modifiedCount !== 1) throw new Error("Conflict or forbidden");
+  });
+}
+export async function generateSummary() {
+  const user = await requireUser();
+  let notice = "unavailable";
+  try {
+    const result = await summaryFor(user, true);
+    notice = result.status;
+  } catch {
+    /* The dashboard keeps its local summary. */
+  }
+  go("/dashboard", notice);
 }
