@@ -21,7 +21,16 @@ try {
     await delay(250);
   }
   assert.ok(started, "Server did not start; run npm run build first.");
-  for (const page of ["/dashboard", "/leads", "/tasks", "/team", "/password"]) {
+  for (const page of [
+    "/dashboard",
+    "/leads",
+    "/tasks",
+    "/team",
+    "/password",
+    "/commands",
+    "/referrals",
+    "/attendance",
+  ]) {
     const r = await fetch(base + page, { redirect: "manual" });
     assert.equal(r.status, 307);
     assert.equal(r.headers.get("location"), "/login");

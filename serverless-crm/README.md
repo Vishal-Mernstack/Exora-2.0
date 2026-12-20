@@ -1,19 +1,21 @@
 # EXORA — Serverless CRM (lean MVP)
 
+Read [Commands, HR referrals and attendance](OPERATIONS.md) for the new workflows and database upgrade.
+
 See the [dashboard architecture and outage drill](PANELS.md) for HR, sales and task isolation.
 
 This directory contains a separate Next.js app for shared sales and task management. The repository root runs the original Exora ERP demo. The CRM starts with a new database and does not import browser demo records. Run the commands below from `serverless-crm/`.
 
 ## Scope
 - Next.js 16 App Router, React server-rendered UI, Server Actions, Node runtime, MongoDB Atlas.
-- Admin: company overview, add departments, create manager/employee accounts, deactivate accounts; all leads/tasks.
+- Admin: company overview, add departments, create manager, employee and student accounts, deactivate accounts; all leads/tasks.
 - Manager: department overview, team roster, create/transfer leads only to own department, assign tasks within department.
 - Employee: only assigned records within own department; change lead/task statuses and request personal aggregate summaries.
 - Leads: untouched → callback/interested/not interested/converted; transfer resets status to untouched.
 - Tasks: open/in progress/completed, due dates and overdue counts.
 - Dashboard: computed metrics from MongoDB, not sample figures.
 - AI: optional OpenRouter free model; scoped numeric aggregates only, no emails/names/notes; no autonomous writes. Rule-based summaries need only the database. AI disabled by default.
-- One organization per deployment; no payroll, recruitment, marketing, file storage, automated email or scheduled jobs included.
+- One organization per deployment; internal candidate referrals only. No payroll, full recruiting suite, marketing, file storage, automated email or scheduled jobs included.
 
 ## Local development
 
@@ -58,7 +60,7 @@ The CRM uses its own OpenRouter integration. No changes are required to the orig
 1. Select the Git branch containing the CRM. Set the Vercel **Root Directory** to `serverless-crm`. The root app is the original demo. Keep `.env.local` and dependencies out of Git.
 2. Select the Next.js preset and Node 22 or newer. Use the included npm lockfile. This app needs no separate API server, Redis instance or scheduled job.
 3. Run npm run setup **locally** against the intended Atlas database. Use a separate test database for preview deployment. Store only MONGODB_URI, MONGODB_DB and optional AI settings in Vercel Environment Variables (Production). Do not expose keys via NEXT_PUBLIC_.
-4. Deploy. Sign in on HTTPS, verify first-login password change, check role isolation with three test accounts.
+4. Deploy. Sign in on HTTPS, verify first-login password change, check role isolation with four test accounts including a student.
 5. Confirm Atlas network rules and connection capacity, Vercel security/spend protection, backups, logs and operational policies before using real data.
 
 Vercel Hobby is personal/non-commercial only; use it strictly for eligible personal testing. Review current commercial terms and usage rates before rolling out to a business. CRM staff accounts are not Vercel deploy seats. Atlas free tier has storage/throughput limits, no automatic production backup guarantee. Free models have quotas. Do not promise zero cost in production.
@@ -85,7 +87,7 @@ npm audit --omit=dev
 
 The test suite checks authorization, database configuration, schema preflight and AI behavior with simulated provider responses. CI uses a disposable local MongoDB for migration and concurrency checks. The smoke test covers anonymous redirects, login and headers. Successful tests do not verify production Atlas permissions, live model availability, recovery or capacity.
 
-MVP intentionally uses custom minimal DB sessions to avoid an additional identity bill. For production review, add MFA, secure password reset/recovery and administrative account recovery, central audit/alerting, immutable audit retention, DB least-privilege and backups. Task reassignment and lost-account recovery are not exposed; handle through authorized admin ops until implemented. Manager accounts cannot alter other user roles. Lead/task lists paginate up to 30 records, team/assignee selectors cover up to 300 accounts. No load test has yet established capacity for 200 simultaneous users.
+MVP intentionally uses custom minimal DB sessions to avoid an additional identity bill. For production review, add MFA, secure password reset/recovery and administrative account recovery, central audit/alerting, immutable audit retention, DB least-privilege and backups. Use Tasks to reassign unfinished work. Lost-account recovery still requires authorized admin operations. Manager accounts cannot alter other user roles. Lead/task lists paginate up to 30 records, team/assignee selectors cover up to 300 accounts. No load test has yet established capacity for 200 simultaneous users.
 
 Read:
 - https://vercel.com/legal/terms

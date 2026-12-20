@@ -19,13 +19,13 @@ test("database guard rejects system names and insecure remote or production conn
   await databaseClient("mongodb://127.0.0.1/", { production: false }).close();
   await databaseClient("mongodb+srv://example.invalid/", { production: true }).close();
 });
-test("eight strict schemas, hashed session keys and bounded history", async () => {
+test("eleven strict schemas, hashed session keys and bounded history", async () => {
   const added = [];
   await installSchemas({
     listCollections: () => ({ toArray: async () => [] }),
     createCollection: async (name, settings) => added.push({ name, ...settings }),
   });
-  assert.equal(added.length, 8);
+  assert.equal(added.length, 11);
   for (const row of added) {
     assert.equal(row.validationLevel, "strict");
     assert.equal(row.validationAction, "error");

@@ -20,6 +20,26 @@ try {
     d.collection("sessions").createIndex({ userId: 1 }),
     d.collection("limits").createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 }),
     d.collection("summaries").createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 }),
+    d.collection("commandDrafts").createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 }),
+    d.collection("attendance").createIndex({ ownerId: 1, day: -1 }, { unique: true }),
+    d.collection("attendance").createIndex({ day: 1, departmentId: 1 }),
+    d.collection("referrals").createIndex({ senderId: 1, departmentId: 1, updatedAt: -1 }),
+    d.collection("referrals").createIndex({ hrDepartmentId: 1, updatedAt: -1 }),
+    d
+      .collection("referrals")
+      .createIndex(
+        { leadId: 1, senderId: 1 },
+        { unique: true, partialFilterExpression: { active: true, leadId: { $exists: true } } },
+      ),
+    ...[
+      ["tasks", "title"],
+      ["users", "name"],
+      ["leads", "name"],
+    ].map(([collection, field]) =>
+      d
+        .collection(collection)
+        .createIndex({ [field]: 1, departmentId: 1 }, { collation: { locale: "en", strength: 2 } }),
+    ),
     d.collection("audit").createIndex({ at: -1 }),
     ...["leads", "tasks"].flatMap((n) => [
       d.collection(n).createIndex({ updatedAt: -1, _id: -1 }),
@@ -51,19 +71,17 @@ try {
     const email = emailField(process.env.BOOTSTRAP_ADMIN_EMAIL),
       password = passwordField(process.env.BOOTSTRAP_ADMIN_PASSWORD);
     const department = await d.collection("departments").findOne({ key: "operations" });
-    await d
-      .collection("users")
-      .insertOne({
-        name: "Administrator",
-        email,
-        passwordHash: await hashPassword(password),
-        role: "admin",
-        departmentId: String(department._id),
-        active: true,
-        needsPasswordChange: true,
-        authVersion: 1,
-        createdAt: new Date(),
-      });
+    await d.collection("users").insertOne({
+      name: "Administrator",
+      email,
+      passwordHash: await hashPassword(password),
+      role: "admin",
+      departmentId: String(department._id),
+      active: true,
+      needsPasswordChange: true,
+      authVersion: 1,
+      createdAt: new Date(),
+    });
     console.log(
       "Initial admin created. Change password at first sign-in. Remove bootstrap credentials now.",
     );

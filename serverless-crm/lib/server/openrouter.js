@@ -118,7 +118,7 @@ export async function buildBrief({
     text: deterministicBrief(metrics),
     canGenerate: false,
   };
-  if (user.role === "employee") return { ...local, status: "personal" };
+  if (["employee", "student"].includes(user.role)) return { ...local, status: "personal" };
   const budget = getBudget(env);
   if (!budget) return { ...local, status: "disabled" };
   try {

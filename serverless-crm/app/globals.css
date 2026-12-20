@@ -10,3 +10,51 @@
 .domain-panel .refresh:hover,.domain-panel .link:hover{text-decoration:underline}
 .domain-panel .link{display:block;padding:14px 0 0;border-top:1px solid var(--line)}
 @media(max-width:680px){.domain-panel{padding:16px}.domain-panel.hr iframe{height:198px;flex-basis:198px}.domain-panel.tasks iframe{height:226px;flex-basis:226px}}
+
+/* Account actions, referrals and attendance */
+aside{overflow-y:auto}
+.command-box,.conversation,.review-card{overflow-wrap:anywhere}
+.command-box{background:linear-gradient(104deg,#fff 50%,#f4f6ff);border-color:#d2deef}
+.command-box h2{display:flex;align-items:center;gap:10px;font-size:18px;letter-spacing:-.4px}
+.command-box h2::before{content:"✦";color:#6849b0;background:#efeaff;border-radius:8px;padding:5px 8px}
+.command-form{display:flex;gap:10px;align-items:end;margin:12px 0 8px}
+.command-form label{flex:1;min-width:0}
+.command-form label:first-of-type{flex:3}
+.command-form input,.command-form select,.command-form button{height:42px;font-size:14px}
+.command-form button{background:#225bba}
+.examples{border-top:1px solid var(--line);margin-top:22px;padding-top:8px}
+.examples ul{line-height:1.8;padding-left:18px}
+.examples p,.review-card dt{color:#51647c;font-size:13px}
+.review-card{max-width:730px}
+.review-card h2{margin:10px 0;font-size:22px}
+.review-card dl{display:grid;grid-template-columns:minmax(90px,1fr) 3fr;gap:18px;padding:22px 0;border-block:1px solid var(--line)}
+.review-card dd{margin:0;font-weight:600}
+.review-card form{margin-top:20px}
+.tabs{display:flex;gap:9px;margin:16px 0}
+.tabs a{padding:9px 18px;color:#42546e;background:white;border-radius:20px;border:1px solid #d5dfef}
+.tabs a[aria-current=page]{background:#183b66;border-color:#183b66;color:white}
+.conversation details{margin:16px 0}
+.message{border-left:3px solid #9bbce7;margin:12px 0;padding:9px 16px;background:#f5f8fd}
+.message p{margin:5px 0}
+.status.present,.status.contacted{background:#e0f5e9;color:#17704c}
+.status.leave,.status.pending{background:#fff1dc;color:#895300}
+.status.absent{background:#ffebed;color:#9e2024}
+.table-wrap td{overflow-wrap:anywhere;min-width:84px}
+.table-wrap td .stack{min-width:190px;max-width:275px}
+.inline-form{flex-wrap:wrap}
+@media(max-width:760px){.command-form{display:grid;grid-template-columns:minmax(0,1fr)}.command-form input{font-size:16px}.review-card dl{grid-template-columns:minmax(0,1fr);gap:6px}.review-card dd{margin-bottom:10px}}
+@media(max-width:680px){
+  aside nav{display:flex;flex-wrap:wrap;overflow:visible;gap:3px}
+  aside nav a{padding:9px 8px;font-size:13px;white-space:nowrap}
+  .register,.register tbody{display:block;width:100%}
+  .register thead{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+  .register tr{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:11px 8px;padding:14px 0;border-bottom:1px solid var(--line)}
+  .register tr:last-child{border:0;padding-bottom:0}
+  .table-wrap .register td{padding:0;min-width:0;border:0;grid-column:span 3}
+  .table-wrap .register td[data-label]{grid-column:span 2;font-size:13px}
+  .register td[data-label]::before{display:block;content:attr(data-label);color:var(--muted);font-size:11px;margin-bottom:6px}
+  .register td details{min-width:0}
+  .table-wrap .register td.day-tools{grid-column:1/-1}
+  .register .day-tools:not(:has(details)){display:none}
+  .register .day-tools details{color:var(--accent)}
+}

@@ -1,4 +1,5 @@
 import "server-only";
+import { ROLES } from "../policy.mjs";
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { db, oid, safeUser } from "./db.js";
@@ -13,25 +14,23 @@ export async function userFromSession() {
       .collection("sessions")
       .findOne({ _id: digest(token), expiresAt: { $gt: new Date() } });
   if (!session) return null;
-  const doc = await d
-    .collection("users")
-    .findOne(
-      { _id: oid(session.userId), active: true, authVersion: session.authVersion },
-      {
-        projection: {
-          name: 1,
-          email: 1,
-          departmentId: 1,
-          role: 1,
-          active: 1,
-          needsPasswordChange: 1,
-          authVersion: 1,
-        },
+  const doc = await d.collection("users").findOne(
+    { _id: oid(session.userId), active: true, authVersion: session.authVersion },
+    {
+      projection: {
+        name: 1,
+        email: 1,
+        departmentId: 1,
+        role: 1,
+        active: 1,
+        needsPasswordChange: 1,
+        authVersion: 1,
       },
-    );
+    },
+  );
   if (
     !doc ||
-    !["admin", "manager", "employee"].includes(doc.role) ||
+    !ROLES.includes(doc.role) ||
     typeof doc.departmentId !== "string" ||
     !/^[a-f0-9]{24}$/.test(doc.departmentId)
   )

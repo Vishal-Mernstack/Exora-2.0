@@ -1,5 +1,5 @@
 import { isDeepStrictEqual } from "node:util";
-import { ROLES, LEAD_STATES, TASK_STATES } from "../lib/policy.mjs";
+import { ROLES, STAFF, LEAD_STATES, TASK_STATES } from "../lib/policy.mjs";
 
 const oid = { bsonType: "objectId" };
 const date = { bsonType: "date" };
@@ -52,6 +52,35 @@ function workRecord(states, fields, transferable = false) {
   });
 }
 
+const day = { bsonType: "string", pattern: "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$" };
+const taskFields = { title: str(160), dueDate: day };
+const attendanceState = { enum: ["present", "absent", "leave", "unmarked"] };
+const referralStage = { enum: ["pending", "contacted", "interview_scheduled", "closed"] };
+const plan = schema(
+  {
+    kind: { enum: ["in", "out", "assign", "transfer", "refer", "newCandidate"] },
+    ownerId: id,
+    owner: str(80),
+    ownerRole: { enum: ROLES },
+    ownerEmail: str(254),
+    departmentId: id,
+    ...taskFields,
+    taskId: id,
+    fromOwnerId: id,
+    fromOwner: str(80),
+    fromDepartmentId: id,
+    day,
+    version: { bsonType: ["int", "long"], minimum: 0 },
+    hrDepartmentId: id,
+    leadId: id,
+    name: str(120),
+    email: str(254, 0),
+    phone: str(30, 0),
+    note: str(300),
+  },
+  ["kind"],
+);
+
 export const collections = {
   departments: schema({ _id: oid, key: str(180), name: str(60), createdAt: date }),
   users: schema({
@@ -71,10 +100,81 @@ export const collections = {
     { name: str(120), company: str(120, 0), email: str(254, 0), phone: str(30, 0) },
     true,
   ),
-  tasks: workRecord(TASK_STATES, {
-    title: str(160),
-    dueDate: { bsonType: "string", pattern: "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$" },
+  tasks: workRecord(TASK_STATES, taskFields, true),
+  commandDrafts: schema({
+    _id: oid,
+    ownerId: id,
+    authVersion: positive,
+    departmentId: id,
+    role: { enum: ROLES },
+    plan,
+    expiresAt: date,
   }),
+  referrals: schema(
+    {
+      _id: oid,
+      leadId: id,
+      senderId: id,
+      sender: str(80),
+      departmentId: id,
+      hrDepartmentId: id,
+      name: str(120),
+      phone: str(30, 0),
+      email: str(254, 0),
+      active: bool,
+      status: referralStage,
+      version: positive,
+      createdAt: date,
+      updatedAt: date,
+      messages: {
+        bsonType: "array",
+        minItems: 1,
+        maxItems: 50,
+        items: schema({
+          authorId: id,
+          author: str(80),
+          text: str(300),
+          status: referralStage,
+          at: date,
+        }),
+      },
+    },
+    [
+      "_id",
+      "senderId",
+      "sender",
+      "departmentId",
+      "hrDepartmentId",
+      "name",
+      "phone",
+      "email",
+      "active",
+      "status",
+      "version",
+      "createdAt",
+      "updatedAt",
+      "messages",
+    ],
+  ),
+  attendance: schema(
+    {
+      _id: oid,
+      ownerId: id,
+      departmentId: id,
+      day,
+      status: attendanceState,
+      version: positive,
+      checkIn: date,
+      checkOut: date,
+      history: {
+        bsonType: "array",
+        minItems: 1,
+        maxItems: 50,
+        items: schema({ at: date, actorId: id, status: attendanceState, note: str(180) }),
+      },
+    },
+    ["_id", "ownerId", "departmentId", "day", "status", "version", "history"],
+  ),
   sessions: schema({ _id: hash, userId: id, authVersion: positive, expiresAt: date }),
   limits: schema({ _id: hash, count: positive, expiresAt: date }),
   summaries: schema({ _id: hash, text: str(2000), expiresAt: date }, ["_id", "expiresAt"]),
@@ -85,6 +185,15 @@ export const collections = {
     action: { enum: ["department.created", "user.created", "user.deactivated"] },
     target: id,
   }),
+};
+
+// Only the two exact, previously shipped validators may be upgraded automatically.
+const previous = {
+  users: {
+    ...collections.users,
+    properties: { ...collections.users.properties, role: { enum: STAFF } },
+  },
+  tasks: workRecord(TASK_STATES, taskFields),
 };
 
 export async function installSchemas(db) {
@@ -100,9 +209,11 @@ export async function installSchemas(db) {
       continue;
     }
     const prior = info.options?.validator;
+    const upgrade =
+      Object.hasOwn(previous, name) && isDeepStrictEqual(prior, { $jsonSchema: previous[name] });
     if (
       info.type !== "collection" ||
-      (prior && Object.keys(prior).length && !isDeepStrictEqual(validator, prior))
+      (prior && Object.keys(prior).length && !upgrade && !isDeepStrictEqual(validator, prior))
     ) {
       throw new Error("Review existing schema before upgrading " + name);
     }
@@ -112,6 +223,7 @@ export async function installSchemas(db) {
     if (invalid)
       throw new Error("Incompatible records in " + name + ". Back up and migrate before setup.");
     if (
+      upgrade ||
       !prior ||
       !Object.keys(prior).length ||
       info.options.validationLevel !== "strict" ||
