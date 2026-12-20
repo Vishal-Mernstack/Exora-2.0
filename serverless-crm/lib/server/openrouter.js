@@ -29,7 +29,6 @@ function aggregates(metrics) {
     leads: pick(metrics.leads, LEAD_STATES),
     tasks: pick(metrics.tasks, TASK_STATES),
     overdue: count(metrics.overdue),
-    employees: count(metrics.employees),
   };
 }
 

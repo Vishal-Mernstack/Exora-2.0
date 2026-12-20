@@ -99,7 +99,6 @@ test("single-key setup pins the free endpoint and sends only counts and allowed 
   assert.deepEqual(JSON.parse(body.messages[1].content).counts, {
     leads: metrics.leads,
     tasks: metrics.tasks,
-    employees: 4,
     overdue: 1,
   });
   assert.deepEqual(limits, [
@@ -110,7 +109,7 @@ test("single-key setup pins the free endpoint and sends only counts and allowed 
 test("reject invalid aggregates and unauthorized users", async () => {
   const { requests, run } = fixture();
   assert.equal(
-    (await run({ metrics: { ...metrics, employees: "private" } })).status,
+    (await run({ metrics: { ...metrics, overdue: "private" } })).status,
     "unavailable",
   );
   await assert.rejects(run({ user: { ...user, active: false } }), /Forbidden/);

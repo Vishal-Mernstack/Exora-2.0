@@ -1,0 +1,6 @@
+{
+  "name": "exora-dashboard-panels",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22" }
+}

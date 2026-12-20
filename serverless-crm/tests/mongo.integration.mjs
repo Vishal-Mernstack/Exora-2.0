@@ -5,6 +5,7 @@ import { execFileSync } from "node:child_process";
 import { databaseClient } from "../lib/database.mjs";
 import { installSchemas } from "../scripts/schema.mjs";
 import { buildBrief } from "../lib/server/openrouter.js";
+import { panelMetrics } from "../lib/server/metrics.js";
 import { scope } from "../lib/policy.mjs";
 import { ObjectId } from "mongodb";
 
@@ -79,6 +80,21 @@ try {
   assert.equal(await tasks.countDocuments(scope(manager)), 2);
   assert.equal(await tasks.countDocuments(scope({ ...manager, id: ownerId, role: "employee" })), 1);
   await assert.rejects(tasks.insertOne({ ...task, status: "unknown" }), invalid);
+  const read = (panel, user) =>
+    panelMetrics(panel, user, AbortSignal.timeout(2500), "2026-12-20", async () => db);
+  const employee = { ...manager, id: ownerId, role: "employee" };
+  assert.deepEqual(await read("tasks", manager), {
+    open: 2,
+    in_progress: 0,
+    completed: 0,
+    overdue: 2,
+  });
+  assert.equal((await read("tasks", employee)).open, 1);
+  assert.equal((await read("tasks", { ...manager, role: "admin" })).open, 3);
+  assert.equal((await read("hr", manager)).admin, 1);
+  assert.equal((await read("hr", { ...manager, departmentId: id() })).admin, 0);
+  await assert.rejects(read("hr", employee), /Forbidden/);
+  assert.equal((await read("sales", employee)).converted, 0);
   const metrics = {
     leads: { callback: 3, untouched: 0, interested: 1, converted: 0, not_interested: 0 },
     tasks: { open: 2, in_progress: 0, completed: 0 },
