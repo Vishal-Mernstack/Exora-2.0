@@ -1,4 +1,5 @@
 "use server";
+import { listUrl, listOptions } from "../lib/listing.mjs";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import {
@@ -32,12 +33,20 @@ function go(path, status) {
   revalidatePath(path);
   redirect(path + "?notice=" + status);
 }
-async function change(path, handler) {
+async function change(path, handler, form) {
   let status = "saved";
   try {
     await handler();
   } catch {
     status = "failed";
+  }
+  if (form && status === "saved") {
+    const collection = path.slice(1);
+    const source = new URLSearchParams(String(form.get("returnList") || "").slice(0, 1400));
+    revalidatePath(path);
+    redirect(
+      listUrl(collection, listOptions(collection, Object.fromEntries(source)), { notice: status }),
+    );
   }
   go(path, status);
 }
@@ -193,77 +202,85 @@ export async function createLead(form) {
 }
 export async function updateLead(form) {
   const user = await requireUser();
-  await change("/leads", async () => {
-    assertRole(user, "admin", "manager", "employee");
-    const d = await db(),
-      id = oid(form.get("id")),
-      version = versionField(form.get("version")),
-      status = enumField(form.get("status"), LEAD_STATES);
-    const before = await d
-      .collection("leads")
-      .findOne({ _id: id, ...scope(user), version }, { projection: { status: 1 } });
-    if (!before) throw new Error("Conflict or forbidden");
-    const result = await d.collection("leads").updateOne(
-      { _id: id, ...scope(user), version },
-      {
-        $set: { status, updatedAt: new Date() },
-        $inc: { version: 1 },
-        $push: {
-          history: {
-            $each: [history(user, "status", { from: before.status, to: status })],
-            $slice: -100,
+  await change(
+    "/leads",
+    async () => {
+      assertRole(user, "admin", "manager", "employee");
+      const d = await db(),
+        id = oid(form.get("id")),
+        version = versionField(form.get("version")),
+        status = enumField(form.get("status"), LEAD_STATES);
+      const before = await d
+        .collection("leads")
+        .findOne({ _id: id, ...scope(user), version }, { projection: { status: 1 } });
+      if (!before) throw new Error("Conflict or forbidden");
+      const result = await d.collection("leads").updateOne(
+        { _id: id, ...scope(user), version },
+        {
+          $set: { status, updatedAt: new Date() },
+          $inc: { version: 1 },
+          $push: {
+            history: {
+              $each: [history(user, "status", { from: before.status, to: status })],
+              $slice: -100,
+            },
           },
         },
-      },
-    );
-    if (result.modifiedCount !== 1) throw new Error("Conflict or forbidden");
-  });
+      );
+      if (result.modifiedCount !== 1) throw new Error("Conflict or forbidden");
+    },
+    form,
+  );
 }
 export async function reassignLead(form) {
   const user = await requireUser();
-  await change("/leads", async () => {
-    if (!canManage(user)) throw new Error("Forbidden");
-    const d = await db(),
-      id = oid(form.get("id")),
-      version = versionField(form.get("version")),
-      target = await targetUser(user, d, form.get("ownerId")),
-      ownerId = String(target._id);
-    const before = await d
-      .collection("leads")
-      .findOne(
+  await change(
+    "/leads",
+    async () => {
+      if (!canManage(user)) throw new Error("Forbidden");
+      const d = await db(),
+        id = oid(form.get("id")),
+        version = versionField(form.get("version")),
+        target = await targetUser(user, d, form.get("ownerId")),
+        ownerId = String(target._id);
+      const before = await d
+        .collection("leads")
+        .findOne(
+          { _id: id, ...scope(user), version },
+          { projection: { ownerId: 1, status: 1, departmentId: 1 } },
+        );
+      if (!before || before.ownerId === ownerId) throw new Error("Conflict or unchanged");
+      const result = await d.collection("leads").updateOne(
         { _id: id, ...scope(user), version },
-        { projection: { ownerId: 1, status: 1, departmentId: 1 } },
-      );
-    if (!before || before.ownerId === ownerId) throw new Error("Conflict or unchanged");
-    const result = await d.collection("leads").updateOne(
-      { _id: id, ...scope(user), version },
-      {
-        $set: {
-          ownerId,
-          departmentId: target.departmentId,
-          status: "untouched",
-          updatedAt: new Date(),
-        },
-        $inc: { version: 1 },
-        $push: {
-          history: {
-            $each: [
-              history(user, "reassigned", {
-                fromOwnerId: before.ownerId,
-                toOwnerId: ownerId,
-                fromDepartmentId: before.departmentId,
-                toDepartmentId: target.departmentId,
-                from: before.status,
-                to: "untouched",
-              }),
-            ],
-            $slice: -100,
+        {
+          $set: {
+            ownerId,
+            departmentId: target.departmentId,
+            status: "untouched",
+            updatedAt: new Date(),
+          },
+          $inc: { version: 1 },
+          $push: {
+            history: {
+              $each: [
+                history(user, "reassigned", {
+                  fromOwnerId: before.ownerId,
+                  toOwnerId: ownerId,
+                  fromDepartmentId: before.departmentId,
+                  toDepartmentId: target.departmentId,
+                  from: before.status,
+                  to: "untouched",
+                }),
+              ],
+              $slice: -100,
+            },
           },
         },
-      },
-    );
-    if (result.modifiedCount !== 1) throw new Error("Conflict or forbidden");
-  });
+      );
+      if (result.modifiedCount !== 1) throw new Error("Conflict or forbidden");
+    },
+    form,
+  );
 }
 export async function createTask(form) {
   const user = await requireUser();
@@ -277,30 +294,34 @@ export async function createTask(form) {
 }
 export async function updateTask(form) {
   const user = await requireUser();
-  await change("/tasks", async () => {
-    const d = await db(),
-      id = oid(form.get("id")),
-      version = versionField(form.get("version")),
-      status = enumField(form.get("status"), TASK_STATES);
-    const before = await d
-      .collection("tasks")
-      .findOne({ _id: id, ...scope(user), version }, { projection: { status: 1 } });
-    if (!before) throw new Error("Conflict or forbidden");
-    const r = await d.collection("tasks").updateOne(
-      { _id: id, ...scope(user), version },
-      {
-        $set: { status, updatedAt: new Date() },
-        $inc: { version: 1 },
-        $push: {
-          history: {
-            $each: [history(user, "status", { from: before.status, to: status })],
-            $slice: -100,
+  await change(
+    "/tasks",
+    async () => {
+      const d = await db(),
+        id = oid(form.get("id")),
+        version = versionField(form.get("version")),
+        status = enumField(form.get("status"), TASK_STATES);
+      const before = await d
+        .collection("tasks")
+        .findOne({ _id: id, ...scope(user), version }, { projection: { status: 1 } });
+      if (!before) throw new Error("Conflict or forbidden");
+      const r = await d.collection("tasks").updateOne(
+        { _id: id, ...scope(user), version },
+        {
+          $set: { status, updatedAt: new Date() },
+          $inc: { version: 1 },
+          $push: {
+            history: {
+              $each: [history(user, "status", { from: before.status, to: status })],
+              $slice: -100,
+            },
           },
         },
-      },
-    );
-    if (r.modifiedCount !== 1) throw new Error("Conflict or forbidden");
-  });
+      );
+      if (r.modifiedCount !== 1) throw new Error("Conflict or forbidden");
+    },
+    form,
+  );
 }
 export async function generateSummary() {
   const user = await requireUser();

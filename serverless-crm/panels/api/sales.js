@@ -7,7 +7,7 @@ const sales = definePanel(
     const total = Object.values(m).reduce((a, b) => a + b, 0);
     return (
       headline(total, "Total leads") +
-      row("Untouched", m.untouched, total) +
+      row("New", m.untouched, total) +
       row("Call back", m.callback, total) +
       row("Interested", m.interested, total) +
       row("Not interested", m.not_interested, total) +

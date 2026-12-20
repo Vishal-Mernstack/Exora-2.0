@@ -3,7 +3,7 @@ import { db } from "../../lib/server/db.js";
 import { canManage, validDay, dayKey } from "../../lib/policy.mjs";
 import { register, attendanceStates } from "../../lib/server/attendance.js";
 import { clock, recordAbsence } from "../operations.js";
-import { Shell, Header, Notice, Input, Select, State } from "../ui.js";
+import { displayDay, Shell, Header, Notice, Input, Select, State } from "../ui.js";
 export const dynamic = "force-dynamic";
 
 function time(date) {
@@ -48,13 +48,13 @@ export default async function Attendance({ searchParams }) {
     <Shell user={user} active="attendance">
       <Header
         title="Attendance"
-        sub="Daily register and personal attendance history. All times use India Standard Time."
+        sub="Check in, check out and review attendance in India Standard Time."
       />
       <Notice notice={q.notice} />
       <section className="panel panel-top">
         <div>
           <small>
-            {day === today ? "Today" : "Viewing"} · {day}
+            {day === today ? "Today" : "Viewing"} · {displayDay(day, true)}
           </small>
           <h2>{user.name}</h2>
           <small>
@@ -109,7 +109,7 @@ export default async function Attendance({ searchParams }) {
           {manager
             ? (user.role === "admin" ? "Organization" : "Department") + " register"
             : "My record"}{" "}
-          · {day}
+          · {displayDay(day, true)}
         </h2>
         {manager && (
           <small>
@@ -207,7 +207,7 @@ export default async function Attendance({ searchParams }) {
               {recent.map((r) => (
                 <tr key={r.day}>
                   <td>
-                    <b>{r.day}</b>
+                    <b>{displayDay(r.day, true)}</b>
                   </td>
                   <td>
                     <State status={r.status} />

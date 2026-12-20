@@ -1,63 +1,171 @@
 import { logout } from "./actions.js";
+import { Icon } from "./icons.js";
 export function Brand() {
   return (
     <div className="brand">
-      <div className="brand-icon">X</div>
-      <div>
-        <strong>EXORA</strong>
-        <small>OPERATIONS</small>
-      </div>
+      <svg width="33" height="33" viewBox="0 0 36 36" aria-hidden="true">
+        <rect width="36" height="36" rx="10" fill="#315bda" />
+        <path d="M10 8h18l-4.8 5H7.5zM10 15.5h14L19 20.5H7.5zM10 23h18l-5 5H7.5z" fill="white" />
+      </svg>
+      <strong>Exora</strong>
+      <span>CRM</span>
     </div>
+  );
+}
+export function Avatar({ name }) {
+  const parts = (name.trim() || "?").split(/\s+/);
+  const initials = (parts[0][0] + (parts.length > 1 ? parts.at(-1)[0] : "")).toUpperCase();
+  return (
+    <span aria-hidden="true" className={"avatar tone-" + (name.charCodeAt(0) % 5)}>
+      {initials}
+    </span>
+  );
+}
+export function displayDay(day, year = false) {
+  return new Date(day + "T12:00:00Z").toLocaleDateString("en-GB", {
+    timeZone: "Asia/Kolkata",
+    day: "numeric",
+    month: "short",
+    ...(year ? { year: "numeric" } : {}),
+  });
+}
+export function labelFor(key) {
+  const value =
+    {
+      callback: "Call back",
+      untouched: "New",
+      not_interested: "Not interested",
+      unmarked: "Unmarked",
+      leave: "On leave",
+      in_progress: "In progress",
+      interview_scheduled: "Interview scheduled",
+    }[key] || key.replaceAll("_", " ");
+  return value.charAt(0).toUpperCase() + value.slice(1);
+}
+function Account({ user }) {
+  return (
+    <details className="account">
+      <summary aria-label="Account menu">
+        <Avatar name={user.name} />
+        <span className="who">
+          <b>{user.name}</b>
+          <small>{labelFor(user.role)}</small>
+        </span>
+        <Icon name="chevron" size={16} />
+      </summary>
+      <div className="account-menu">
+        <a href="/password">
+          <Icon name="lock" size={16} />
+          Change password
+        </a>
+        <form action={logout}>
+          <button>
+            <Icon name="logout" size={16} />
+            Sign out
+          </button>
+        </form>
+      </div>
+    </details>
   );
 }
 export function Shell({ user, active, children }) {
-  const nav = [
-    ["dashboard", "Overview"],
-    ["commands", "Commands"],
-    ...(user.role === "student"
-      ? []
-      : [
-          ["leads", "Leads"],
-          ["referrals", "HR referrals"],
-        ]),
-    ["tasks", "Tasks"],
-    ["attendance", "Attendance"],
-    ...(["admin", "manager"].includes(user.role) ? [["team", "Team"]] : []),
+  const staff = user.role !== "student",
+    manage = ["admin", "manager"].includes(user.role);
+  const groups = [
+    [
+      "Workspace",
+      [
+        ["dashboard", "Dashboard"],
+        ...(staff ? [["leads", "Leads"]] : []),
+        ["tasks", "Tasks"],
+        ["commands", "Assistant"],
+      ],
+    ],
+    [
+      "People",
+      [
+        ...(staff ? [["referrals", "HR referrals"]] : []),
+        ["attendance", "Attendance"],
+        ...(manage ? [["team", "Team"]] : []),
+      ],
+    ],
   ];
+  const links = groups.map(([title, rows]) => (
+    <div className="nav-group" key={title}>
+      <div className="nav-heading">{title}</div>
+      {rows.map(([key, label]) => (
+        <a key={key} href={"/" + key} aria-current={key === active ? "page" : undefined}>
+          <Icon name={key} />
+          {label}
+        </a>
+      ))}
+    </div>
+  ));
   return (
     <div className="shell">
-      <aside>
-        <Brand />
-        <nav>
-          {nav.map(([url, label]) => (
-            <a key={url} className={active === url ? "active" : ""} href={"/" + url}>
-              {label}
-            </a>
-          ))}
-        </nav>
-        <div className="profile">
-          <strong>{user.name}</strong>
-          <small>{user.role}</small>
-          <a href="/password">Change password</a>
-          <form action={logout}>
-            <button className="quiet">Sign out</button>
-          </form>
-        </div>
+      <a className="skip" href="#content">
+        Skip to content
+      </a>
+      <aside className="sidebar">
+        <a href="/dashboard" aria-label="Exora CRM home">
+          <Brand />
+        </a>
+        <nav aria-label="Main">{links}</nav>
+        <Account user={user} />
       </aside>
-      <main>{children}</main>
+      <div className="mobile-bar">
+        <a href="/dashboard">
+          <Brand />
+        </a>
+        <details className="mobile-menu">
+          <summary>
+            <Icon name="menu" />
+            Menu
+          </summary>
+          <nav aria-label="Main">
+            {links}
+            <Account user={user} />
+          </nav>
+        </details>
+      </div>
+      <main id="content">{children}</main>
     </div>
   );
 }
-export function Header({ title, sub }) {
+export function Header({ title, sub, children }) {
   return (
-    <header>
-      <h1>{title}</h1>
-      <p>{sub}</p>
+    <header className="page-head">
+      <div>
+        <h1>{title}</h1>
+        {sub && <p>{sub}</p>}
+      </div>
+      {children && <div className="head-actions">{children}</div>}
     </header>
   );
 }
+export function NewLink({ href, children, secondary = false }) {
+  return (
+    <a className={secondary ? "button quiet" : "button"} href={href}>
+      <Icon name="plus" size={17} />
+      {children}
+    </a>
+  );
+}
+export function Empty({ icon, title, children }) {
+  return (
+    <div className="empty">
+      <span className="tile">
+        <Icon name={icon} size={22} />
+      </span>
+      <h3>{title}</h3>
+      {children}
+    </div>
+  );
+}
+
 export function Notice({ notice }) {
   const messages = {
+    missing: "This record is unavailable. Choose a record from the list.",
     saved: "Changes saved.",
     in: "Checked in. Your start time is recorded.",
     out: "Checked out. Your finish time is recorded.",
@@ -79,12 +187,13 @@ export function Notice({ notice }) {
     hr: "The Human Resources department is missing. Ask an admin to run database setup.",
     contact: "Enter a valid phone number or email for this candidate.",
     person: "No matching active account in your team. Try the full name or email.",
-    task: "No matching unfinished task. Check the title or choose Reassign under Tasks.",
+    task: "No matching unfinished task. Check the title or choose Edit under Tasks.",
     same: "This person already owns the task.",
     ambiguousTask:
-      "Several unfinished tasks have that title. Choose Reassign on the task you want.",
+      "Several unfinished tasks have that title. Choose Edit next to the task you want.",
     ambiguous: "More than one team member has that name. Use their email instead.",
-    ambiguousLead: "Several leads have that name. Choose Refer to HR on the correct lead.",
+    ambiguousLead:
+      "Several leads have that name. Choose Edit and then Refer to HR on the correct lead.",
     failed:
       "Request could not be completed. Check permissions, required fields or refresh for the latest version.",
     invalid: "Unable to sign in. Check credentials or wait before retrying.",
@@ -98,7 +207,7 @@ export function Notice({ notice }) {
     ai_invalid: "The AI response could not be verified. Showing the local summary.",
     unavailable: "Free AI is unavailable. Showing the local summary.",
   };
-  return Object.hasOwn(messages, notice) ? (
+  return typeof notice === "string" && Object.hasOwn(messages, notice) ? (
     <div
       role="status"
       className={
@@ -129,6 +238,7 @@ export function Input({ label, name, type = "text", required = true, maxLength, 
   return (
     <label>
       {label}
+      {!required ? " (optional)" : ""}
       <input
         name={name}
         type={type}
@@ -140,11 +250,16 @@ export function Input({ label, name, type = "text", required = true, maxLength, 
     </label>
   );
 }
-export function Select({ label, name, options, defaultValue }) {
+export function Select({ label, name, options, defaultValue, placeholder }) {
   return (
     <label>
       {label}
-      <select name={name} required defaultValue={defaultValue}>
+      <select name={name} required defaultValue={defaultValue ?? (placeholder ? "" : undefined)}>
+        {placeholder && (
+          <option disabled value="">
+            {placeholder}
+          </option>
+        )}
         {options.map((o) => (
           <option key={o.value} value={o.value}>
             {o.label}
@@ -155,9 +270,10 @@ export function Select({ label, name, options, defaultValue }) {
   );
 }
 export function State({ status }) {
-  return <span className={"status " + status}>{status.replaceAll("_", " ")}</span>;
+  return <span className={"status " + status}>{labelFor(status)}</span>;
 }
 export function PageNav({ page, hasNext, path, query = "" }) {
+  if (page === 1 && !hasNext) return null;
   return (
     <div className="pagination">
       {page > 1 ? <a href={path + "?page=" + (page - 1) + query}>← Previous</a> : <span />}
