@@ -6,6 +6,7 @@ import { prepare, consume, readDraft } from "../lib/server/workflows.js";
 import { register, markDay, punch } from "../lib/server/attendance.js";
 import { referralAccess, replyToReferral } from "../lib/server/referrals.js";
 import { dayKey, scope } from "../lib/policy.mjs";
+import { records, upcoming } from "../lib/server/records.js";
 import { safeUser } from "../lib/server/db.js";
 
 export async function checkOperations(db, admin) {
@@ -49,6 +50,28 @@ export async function checkOperations(db, admin) {
   const transfer = await plan(manager, "Reassign submit CV to student Riya");
   await yes(manager, transfer);
   const row = await jobs.findOne({ title: "submit CV", ...scope(student) });
+  const findTasks = (actor, params) => records(actor, "tasks", params, async () => db);
+  const edit = String(row._id);
+  const owned = await findTasks(student, { edit, owner: staff.id, q: "Submit" });
+  assert.equal(owned.rows.length, 1);
+  assert.equal(owned.selected.title, "submit CV");
+  assert.equal(owned.selected.history, undefined);
+  assert.equal(owned.targets.length, 0);
+  const denied = await findTasks(staff, { edit, owner: student.id, q: "Submit" });
+  assert.equal(denied.rows.length, 0);
+  assert.equal(denied.selected, null);
+  const scoped = await findTasks(manager, { owner: student.id, q: "submit CV", status: "open" });
+  assert.equal(scoped.rows.length, 1);
+  assert.equal((await findTasks(manager, { q: ".*" })).rows.length, 0);
+  assert.equal(
+    (await upcoming(student, AbortSignal.timeout(2500), async () => db))[0].title,
+    "submit CV",
+  );
+  assert.equal((await upcoming(other, AbortSignal.timeout(2500), async () => db)).length, 0);
+  await assert.rejects(
+    records(student, "leads", {}, async () => db),
+    /Forbidden/,
+  );
   assert.equal(row.history.at(-1).fromOwnerId, staff.id);
   assert.equal(row.dueDate, "2026-12-31");
   assert.equal(await jobs.countDocuments({ title: "submit CV", ...scope(staff) }), 0);
@@ -71,21 +94,19 @@ export async function checkOperations(db, admin) {
   const exact = await plan(manager, "Assign call to " + student.email);
   assert.equal((await readDraft(db, manager, exact, now)).plan.ownerId, student.id);
 
-  await db
-    .collection("leads")
-    .insertOne({
-      name: "Noor Khan",
-      email: "n@example.invalid",
-      phone: "",
-      company: "Private",
-      ownerId: staff.id,
-      departmentId: staff.departmentId,
-      status: "callback",
-      version: 1,
-      createdAt: now,
-      updatedAt: now,
-      history: [{ at: now, actorId: manager.id, kind: "created" }],
-    });
+  await db.collection("leads").insertOne({
+    name: "Noor Khan",
+    email: "n@example.invalid",
+    phone: "",
+    company: "Private",
+    ownerId: staff.id,
+    departmentId: staff.departmentId,
+    status: "callback",
+    version: 1,
+    createdAt: now,
+    updatedAt: now,
+    history: [{ at: now, actorId: manager.id, kind: "created" }],
+  });
   const request = "Send candidate Noor Khan to HR: Call today";
   await assert.rejects(plan(recruiter, request), /lead/);
   const referral = await plan(staff, request);

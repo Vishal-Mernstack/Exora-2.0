@@ -17,6 +17,10 @@ This directory contains a separate Next.js app for shared sales and task managem
 - AI: optional OpenRouter free model; scoped numeric aggregates only, no emails/names/notes; no autonomous writes. Rule-based summaries need only the database. AI disabled by default.
 - One organization per deployment; internal candidate referrals only. No payroll, full recruiting suite, marketing, file storage, automated email or scheduled jobs included.
 
+## Finding work
+
+Use **Dashboard** to open unfinished tasks by due date, overdue work, callbacks and new leads. Open **Leads** or **Tasks** to search and filter. Choose **Edit** on a record to change status, review activity or reassign work if your role permits it. The **Assistant** opens example commands for editing. On a phone, open **Menu** for navigation and account controls. Search text is part of the page URL, so keep confidential notes and credentials out of searches.
+
 ## Local development
 
 Requirements: Node.js 22 or newer, npm, MongoDB Atlas account or a local MongoDB instance. Copy and edit environment file:
@@ -47,7 +51,7 @@ OPENROUTER_API_KEY=your_private_key_here
 
 Restart the development server or redeploy. If upgrading from the older example, delete the old `AI_ENABLED=false` line to opt in. An explicit false disables requests even with a key. The old `AI_MODEL` value is ignored. Leave the key unset for local summaries only.
 
-1. Sign in as an admin or department manager. Open **Overview → Executive brief**. Employees always get their own calculated summary.
+1. Sign in as an admin or department manager. Open **Dashboard → Executive brief**. Employees always get their own calculated summary.
 2. When there are two or more action types, select **Prioritize with AI**. For a test workspace, create an overdue open task and a lead awaiting a callback. Loading a page never spends a request.
 3. The server sends scoped numerical counts and fixed action codes. It sends no staff identifiers, customer fields, notes or credentials in the prompt. GPT-OSS chooses the order of two eligible actions. The server formats those actions alongside database totals, without exposing arbitrary generated text.
 4. Only `openai/gpt-oss-20b:free` is requested. Price ceilings are zero, alternate providers are disabled, and the request excludes providers flagged for data collection. If a matching route is unavailable, or if generation fails, the local brief remains. Review provider terms before sharing even aggregate data.

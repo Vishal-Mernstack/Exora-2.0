@@ -25,11 +25,11 @@ export default async function Commands({ searchParams }) {
   return (
     <Shell user={user} active="commands">
       <Header
-        title={plan ? "Review action" : "Commands"}
+        title={plan ? "Review action" : "Assistant"}
         sub={
           plan
             ? "Check these details before confirming. This preview expires after five minutes."
-            : "Enter one request at a time. Only actions your role allows can be saved."
+            : "Type a request or choose an example to edit."
         }
       />
       <Notice notice={q.preview && !draft ? "expired" : q.notice} />
@@ -92,7 +92,7 @@ export default async function Commands({ searchParams }) {
           </form>
         </section>
       ) : (
-        <CommandBox user={user} expanded />
+        <CommandBox user={user} expanded example={q.example} />
       )}
     </Shell>
   );

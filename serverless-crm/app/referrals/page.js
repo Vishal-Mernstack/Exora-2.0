@@ -4,7 +4,18 @@ import { db, oid } from "../../lib/server/db.js";
 import { scope } from "../../lib/policy.mjs";
 import { referralAccess, stages } from "../../lib/server/referrals.js";
 import { preview, reply } from "../operations.js";
-import { Shell, Header, Notice, Input, Select, State, PageNav, pageNumber } from "../ui.js";
+import {
+  NewLink,
+  labelFor,
+  Shell,
+  Header,
+  Notice,
+  Input,
+  Select,
+  State,
+  PageNav,
+  pageNumber,
+} from "../ui.js";
 export const dynamic = "force-dynamic";
 export default async function Referrals({ searchParams }) {
   const user = await requireUser();
@@ -35,41 +46,50 @@ export default async function Referrals({ searchParams }) {
     <Shell user={user} active="referrals">
       <Header
         title={review ? "HR inbox" : "My HR referrals"}
-        sub="Share a candidate with Human Resources and follow up in the same conversation."
-      />
+        sub="Send candidates to HR and track each conversation."
+      >
+        {!lead && q.new !== "1" && <NewLink href="/referrals?new=1">Refer a candidate</NewLink>}
+      </Header>
       <Notice notice={q.lead && !lead ? "lead" : q.notice} />
-      <details className="panel" open={!!lead}>
-        <summary>{lead ? "Refer " + lead.name + " to HR" : "Refer a new candidate"}</summary>
-        <form action={preview} className="form-grid">
-          <input type="hidden" name="source" value={lead ? "lead" : "candidate"} />
-          {lead ? (
-            <div>
-              <b>{lead.name}</b>
-              <small>
-                {lead.phone} {lead.email}
-              </small>
-              <input type="hidden" name="id" value={String(lead._id)} />
-              <input type="hidden" name="version" value={lead.version} />
-            </div>
-          ) : (
-            <>
-              <Input name="name" label="Candidate name" maxLength={120} />
-              <Input name="phone" label="Phone" required={false} maxLength={30} />
-              <Input name="email" label="Email" type="email" required={false} maxLength={254} />
-            </>
-          )}
-          <Input name="note" label="Message to HR" maxLength={300} />
-          <button>Review referral</button>
-        </form>
-        <p className="muted">
-          Include a phone number or email for a new candidate. Share only authorized contact
-          details. To use a saved record, choose Refer to HR in{" "}
-          <a className="link" href="/leads">
-            Leads
-          </a>
-          .
-        </p>
-      </details>
+      {(lead || q.new === "1") && (
+        <section className="panel editor">
+          <div className="panel-top">
+            <h2>{lead ? "Refer " + lead.name + " to HR" : "Refer a new candidate"}</h2>
+            <a className="link" href="/referrals">
+              Cancel
+            </a>
+          </div>
+          <form action={preview} className="form-grid">
+            <input type="hidden" name="source" value={lead ? "lead" : "candidate"} />
+            {lead ? (
+              <div>
+                <b>{lead.name}</b>
+                <small>
+                  {lead.phone} {lead.email}
+                </small>
+                <input type="hidden" name="id" value={String(lead._id)} />
+                <input type="hidden" name="version" value={lead.version} />
+              </div>
+            ) : (
+              <>
+                <Input name="name" label="Candidate name" maxLength={120} />
+                <Input name="phone" type="tel" label="Phone" required={false} maxLength={30} />
+                <Input name="email" label="Email" type="email" required={false} maxLength={254} />
+              </>
+            )}
+            <Input name="note" label="Message to HR" maxLength={300} />
+            <button>Review referral</button>
+          </form>
+          <p className="muted">
+            Share only authorized contact details. For an existing lead, choose Edit and then Refer
+            to HR in{" "}
+            <a className="link" href="/leads">
+              Leads
+            </a>
+            .
+          </p>
+        </section>
+      )}
       <div className="tabs">
         <a href="/referrals" aria-current={active ? "page" : undefined}>
           Open
@@ -114,7 +134,7 @@ export default async function Referrals({ searchParams }) {
                 <Select
                   label="HR status"
                   name="status"
-                  options={stages.map((s) => ({ value: s, label: s.replaceAll("_", " ") }))}
+                  options={stages.map((s) => ({ value: s, label: labelFor(s) }))}
                   defaultValue={row.status}
                 />
               )}

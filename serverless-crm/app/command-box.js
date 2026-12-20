@@ -1,76 +1,87 @@
 import { preview } from "./operations.js";
 import { canManage } from "../lib/policy.mjs";
-export function CommandBox({ user, expanded = false }) {
+import { Icon } from "./icons.js";
+export function CommandBox({ user, expanded = false, example }) {
   const manage = canManage(user),
     staff = user.role !== "student";
   const hints = [
     ...(manage
       ? [
-          'Assign "Call back new leads" to Priya by tomorrow',
-          "Give student Aarav a task: submit the portfolio by tomorrow",
-          'Reassign "Submit the portfolio" to student Isha',
+          ["Assign a task", 'Assign "Call back new leads" to Priya by tomorrow'],
+          ["Assign to a student", "Give student Aarav a task: submit the portfolio by tomorrow"],
+          ["Transfer a task", 'Reassign "Submit the portfolio" to student Isha'],
         ]
       : []),
     ...(staff
       ? [
-          "Send candidate Noor Khan to HR: Please call about the interview",
-          "Ask HR to call Noor Khan",
+          ["Refer a candidate", "Send candidate Noor Khan to HR: Please call about the interview"],
+          ["Request a call", "Ask HR to call Noor Khan"],
         ]
       : []),
-    "Check me in",
-    "End my shift",
+    ["Start attendance", "Check me in"],
+    ["Finish attendance", "End my shift"],
   ];
+  const value =
+    typeof example === "string" && /^[0-6]$/.test(example) ? hints[Number(example)]?.[1] : "";
   return (
     <section className="panel command-box">
       <div className="panel-top">
-        <h2>Command assistant</h2>
-        {expanded ? (
-          <small className="ai-tag">On this server</small>
-        ) : (
+        <h2>
+          <Icon name="commands" />
+          Command assistant
+        </h2>
+        {!expanded && (
           <a className="link" href="/commands">
-            See examples →
+            See examples <Icon name="arrow" size={15} />
           </a>
         )}
       </div>
       <form action={preview} className="command-form">
         <label>
-          What would you like to do?
+          <span className="sr-only">What would you like to do?</span>
           <input
             name="command"
+            defaultValue={value || ""}
             autoComplete="off"
             required
             minLength={5}
             maxLength={420}
-            placeholder={hints[0]}
+            placeholder={hints[0][1]}
           />
         </label>
         <button>Review command</button>
       </form>
-      <small>Review before saving. Commands use no OpenRouter credits.</small>
       {expanded && (
-        <div className="examples">
-          <h3>Example commands</h3>
-          <ul>
-            {hints.map((h) => (
-              <li key={h}>{h}</li>
-            ))}
-          </ul>
-          {manage && (
-            <p>
-              Use a full name or work email. Deadlines default to today in India. You can also use
-              tomorrow or YYYY-MM-DD. Use Reassign for an existing unfinished task.
-            </p>
-          )}
-          {staff && (
-            <p>
-              Use the exact lead name or{" "}
-              <a href="/referrals" className="link">
-                refer a new candidate
-              </a>
-              .
-            </p>
-          )}
-        </div>
+        <>
+          <small>Use one request at a time. Nothing changes until you confirm.</small>
+          <div className="examples">
+            <h3>Start with an example</h3>
+            <div>
+              {hints.map(([title, h], i) => (
+                <a key={h} href={"/commands?example=" + i}>
+                  <b>{title}</b>
+                  <small>{h}</small>
+                  <Icon name="arrow" size={15} />
+                </a>
+              ))}
+            </div>
+            {manage && (
+              <p>
+                Replace the example names with a full name or work email. Deadlines default to today
+                in India. You can use tomorrow or YYYY-MM-DD.
+              </p>
+            )}
+            {staff && (
+              <p>
+                For referrals, use the exact lead name or{" "}
+                <a href="/referrals?new=1" className="link">
+                  add a new candidate
+                </a>
+                .
+              </p>
+            )}
+          </div>
+        </>
       )}
     </section>
   );

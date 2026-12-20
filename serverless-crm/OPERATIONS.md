@@ -10,7 +10,7 @@ Use the serverless-crm directory. Follow [the database upgrade guide](DATABASE.m
 
 ## Try a command
 
-Open Overview or Commands, type a single English request and select **Review command**. Check the proposed change, then confirm or cancel. Substitute existing account names or work emails and real task titles.
+Open Dashboard or Assistant, type a single English request and select **Review command**. Check the proposed change, then confirm or cancel. Substitute existing account names or work emails and real task titles.
 
 | Example | Result after confirmation |
 | --- | --- |
@@ -22,13 +22,13 @@ Open Overview or Commands, type a single English request and select **Review com
 | Check me in | Save my own start time |
 | End my shift | Save my own end time |
 
-A local nearest-neighbour text classifier recognizes the supported intents. A constrained parser extracts the fields. No command text or contact data goes to OpenRouter. Existing cloud priorities are separate. This assistant handles specific English commands. Use the forms for unsupported wording. Deadlines use today, tomorrow or YYYY-MM-DD in India. The default is today. Use exact names and titles, with an email to distinguish duplicate names or the Reassign control in Tasks to distinguish duplicate titles.
+A local nearest-neighbour text classifier recognizes the supported intents. A constrained parser extracts the fields. No command text or contact data goes to OpenRouter. Existing cloud priorities are separate. This assistant handles specific English commands. Use the forms for unsupported wording. Deadlines use today, tomorrow or YYYY-MM-DD in India. The default is today. Use exact names and titles, with an email to distinguish duplicate names or Edit in Tasks to distinguish duplicate titles.
 
 A preview stores only the proposed fields for five minutes. Confirmation consumes it once for the signed-in author, role, department and account version. The server checks permissions, recipients and source records again. If a request fails, inspect the destination before making a new preview. The account limit is 40 operations per minute for the command, referral and attendance forms.
 
 ## HR conversations
 
-Select **Refer to HR** in Leads, or use **HR referrals → Refer a new candidate** with an email or phone. Confirm the name, contact fields and message. The referral is a separate snapshot. Lead ownership stays unchanged. The original sender keeps access to their thread after a lead transfer. Other staff outside HR cannot view it unless they are administrators. Avoid including unnecessary sensitive information.
+Select **Edit → Refer to HR** in Leads, or use **HR referrals → Refer a candidate** with an email or phone. Confirm the name, contact fields and message. The referral is a separate snapshot. Lead ownership stays unchanged. The original sender keeps access to their thread after a lead transfer. Other staff outside HR cannot view it unless they are administrators. Avoid including unnecessary sensitive information.
 
 The sender can post updates. HR staff and admins can reply, mark contacted, schedule status or close the conversation. Select Closed to review completed conversations. The newest 50 entries are retained per conversation. This is an internal inbox. It does not deliver email, WhatsApp, phone calls or calendar invitations. Refresh to see new replies.
 

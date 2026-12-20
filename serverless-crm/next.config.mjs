@@ -3,6 +3,7 @@ import { fileURLToPath } from "node:url";
 const config = {
   turbopack: { root: fileURLToPath(new URL(".", import.meta.url)) },
   poweredByHeader: false,
+  devIndicators: false,
   productionBrowserSourceMaps: false,
   experimental: { serverActions: { bodySizeLimit: "64kb" } },
   async headers() {
