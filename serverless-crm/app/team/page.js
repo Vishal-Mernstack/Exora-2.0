@@ -6,7 +6,7 @@ import { Shell, Header, Notice, Input, Select } from "../ui.js";
 export const dynamic = "force-dynamic";
 export default async function Team({ searchParams }) {
   const user = await requireUser();
-  if (user.role === "employee") redirect("/dashboard");
+  if (!["admin", "manager"].includes(user.role)) redirect("/dashboard");
   const { notice } = await searchParams,
     d = await db(),
     admin = user.role === "admin";
@@ -42,7 +42,7 @@ export default async function Team({ searchParams }) {
             </form>
           </details>
           <details className="panel">
-            <summary>Invite employee manually</summary>
+            <summary>Add team member or student</summary>
             <form action={addUser} className="stack">
               <Input name="name" label="Full name" maxLength={80} />
               <Input name="email" label="Work email" type="email" />
@@ -64,6 +64,7 @@ export default async function Team({ searchParams }) {
                 options={[
                   { value: "employee", label: "Employee" },
                   { value: "manager", label: "Manager" },
+                  { value: "student", label: "Student · tasks and attendance" },
                 ]}
               />
               <button>Create account</button>
@@ -78,7 +79,7 @@ export default async function Team({ searchParams }) {
         <table>
           <thead>
             <tr>
-              <th>Employee</th>
+              <th>Member</th>
               <th>Department</th>
               <th>Role</th>
               <th>Access</th>

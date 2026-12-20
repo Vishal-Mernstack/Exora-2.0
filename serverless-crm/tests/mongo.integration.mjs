@@ -1,3 +1,4 @@
+import { checkOperations } from "./operations.integration.mjs";
 // Runs only on a disposable MongoDB bound to this runner's loopback interface.
 import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
@@ -35,7 +36,7 @@ try {
   const admin = await db.collection("users").findOne({ role: "admin" });
   assert.equal(await db.collection("users").countDocuments(), 1);
   assert.equal(await db.collection("departments").countDocuments(), 6);
-  assert.equal((await db.listCollections().toArray()).length, 8);
+  assert.equal((await db.listCollections().toArray()).length, 11);
   await assert.rejects(
     db.collection("users").updateOne({ _id: admin._id }, { $set: { role: "superuser" } }),
     invalid,
@@ -126,6 +127,7 @@ try {
   await Promise.all([run(), run(), run()]);
   assert.equal(calls, 1);
   assert.equal((await run()).status, "cached");
+  await checkOperations(db, admin);
   const preflight = client.db(name + "_existing");
   try {
     await preflight.collection("leads").insertOne({ bad: true });

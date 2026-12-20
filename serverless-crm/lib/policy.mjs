@@ -1,4 +1,5 @@
-export const ROLES = ["admin", "manager", "employee"];
+export const STAFF = ["admin", "manager", "employee"];
+export const ROLES = [...STAFF, "student"];
 export const LEAD_STATES = ["untouched", "callback", "interested", "not_interested", "converted"];
 export const TASK_STATES = ["open", "in_progress", "completed"];
 export function scope(user) {
@@ -11,7 +12,7 @@ export function scope(user) {
 }
 export function canManage(user) {
   scope(user);
-  return user.role !== "employee";
+  return ["admin", "manager"].includes(user.role);
 }
 export function assertRole(user, ...roles) {
   scope(user);

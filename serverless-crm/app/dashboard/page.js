@@ -1,3 +1,4 @@
+import { CommandBox } from "../command-box.js";
 import { requireUser } from "../../lib/server/auth.js";
 import { summaryFor } from "../../lib/server/ai.js";
 import { generateSummary } from "../actions.js";
@@ -55,22 +56,29 @@ export default async function Dashboard({ searchParams }) {
     <Shell user={user} active="dashboard">
       <Header title="Overview" sub={label + " · " + dayKey() + " (IST)"} />
       <Notice notice={notice} />
+      <CommandBox user={user} />
       <div className="domain-grid">
         {panels
-          .filter((item) => item.id !== "hr" || user.role !== "employee")
+          .filter((item) =>
+            user.role === "student"
+              ? item.id === "tasks"
+              : item.id !== "hr" || user.role !== "employee",
+          )
           .map((item) => (
             <Panel key={item.id} item={item} />
           ))}
       </div>
-      <Suspense
-        fallback={
-          <section className="panel intelligence" aria-busy="true">
-            Loading executive brief…
-          </section>
-        }
-      >
-        <Brief user={user} notice={notice} />
-      </Suspense>
+      {user.role !== "student" && (
+        <Suspense
+          fallback={
+            <section className="panel intelligence" aria-busy="true">
+              Loading executive brief…
+            </section>
+          }
+        >
+          <Brief user={user} notice={notice} />
+        </Suspense>
+      )}
     </Shell>
   );
 }

@@ -13,9 +13,16 @@ export function Brand() {
 export function Shell({ user, active, children }) {
   const nav = [
     ["dashboard", "Overview"],
-    ["leads", "Leads"],
+    ["commands", "Commands"],
+    ...(user.role === "student"
+      ? []
+      : [
+          ["leads", "Leads"],
+          ["referrals", "HR referrals"],
+        ]),
     ["tasks", "Tasks"],
-    ...(user.role === "employee" ? [] : [["team", "Team"]]),
+    ["attendance", "Attendance"],
+    ...(["admin", "manager"].includes(user.role) ? [["team", "Team"]] : []),
   ];
   return (
     <div className="shell">
@@ -52,6 +59,32 @@ export function Header({ title, sub }) {
 export function Notice({ notice }) {
   const messages = {
     saved: "Changes saved.",
+    in: "Checked in. Your start time is recorded.",
+    out: "Checked out. Your finish time is recorded.",
+    assign: "Task assigned. It’s in the recipient’s Tasks list.",
+    transfer: "Task reassigned. The deadline and progress are unchanged.",
+    refer: "Candidate shared with the HR inbox.",
+    newCandidate: "Candidate shared with the HR inbox.",
+    cancelled: "Preview cancelled. No changes were made.",
+    posted: "Your update was posted. Closed conversations are under Closed.",
+    duplicate: "You already have an open referral for this lead. Reply to that conversation.",
+    syntax: "I couldn’t match that command. Try one of the examples below, one action at a time.",
+    date: "Check the date. Use today, tomorrow or YYYY-MM-DD for new tasks. Reassignment keeps the original deadline.",
+    stale: "The record changed. Refresh and review the latest details.",
+    expired: "This preview has expired or was already used. Create a fresh preview.",
+    forbidden: "Your account cannot perform this action.",
+    slow: "Too many requests. Please wait one minute.",
+    punch: "This action doesn’t match your attendance today. Check your current entry.",
+    lead: "No matching lead in your workspace. Check the full name or refer a new candidate.",
+    hr: "The Human Resources department is missing. Ask an admin to run database setup.",
+    contact: "Enter a valid phone number or email for this candidate.",
+    person: "No matching active account in your team. Try the full name or email.",
+    task: "No matching unfinished task. Check the title or choose Reassign under Tasks.",
+    same: "This person already owns the task.",
+    ambiguousTask:
+      "Several unfinished tasks have that title. Choose Reassign on the task you want.",
+    ambiguous: "More than one team member has that name. Use their email instead.",
+    ambiguousLead: "Several leads have that name. Choose Refer to HR on the correct lead.",
     failed:
       "Request could not be completed. Check permissions, required fields or refresh for the latest version.",
     invalid: "Unable to sign in. Check credentials or wait before retrying.",
@@ -68,7 +101,25 @@ export function Notice({ notice }) {
   return Object.hasOwn(messages, notice) ? (
     <div
       role="status"
-      className={"notice " + (["failed", "invalid"].includes(notice) ? "warning" : "")}
+      className={
+        "notice " +
+        (![
+          "saved",
+          "in",
+          "out",
+          "assign",
+          "transfer",
+          "refer",
+          "newCandidate",
+          "cancelled",
+          "posted",
+          "generated",
+          "password",
+          "cached",
+        ].includes(notice)
+          ? "warning"
+          : "")
+      }
     >
       {messages[notice]}
     </div>
@@ -106,12 +157,12 @@ export function Select({ label, name, options, defaultValue }) {
 export function State({ status }) {
   return <span className={"status " + status}>{status.replaceAll("_", " ")}</span>;
 }
-export function PageNav({ page, hasNext, path }) {
+export function PageNav({ page, hasNext, path, query = "" }) {
   return (
     <div className="pagination">
-      {page > 1 ? <a href={path + "?page=" + (page - 1)}>← Previous</a> : <span />}
+      {page > 1 ? <a href={path + "?page=" + (page - 1) + query}>← Previous</a> : <span />}
       <span>Page {page}</span>
-      {hasNext ? <a href={path + "?page=" + (page + 1)}>Next →</a> : <span />}
+      {hasNext ? <a href={path + "?page=" + (page + 1) + query}>Next →</a> : <span />}
     </div>
   );
 }

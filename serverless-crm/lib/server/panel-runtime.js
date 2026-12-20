@@ -111,7 +111,8 @@ export async function servePanel(
       const user = await authenticate();
       if (!user || user.needsPasswordChange)
         return frame(panel, "<p>Sign in again to view this panel.</p>", 401);
-      if (panel === "hr" && !canManage(user)) return frame(panel, "<p>Access restricted.</p>", 403);
+      if ((panel === "hr" && !canManage(user)) || (user.role === "student" && panel !== "tasks"))
+        return frame(panel, "<p>Access restricted.</p>", 403);
       const key = panel.toUpperCase() + "_PANEL_";
       if (env[key + "DISABLED"] === "true") throw new Error("Disabled");
       const counts = await read(panel, user, signal);
