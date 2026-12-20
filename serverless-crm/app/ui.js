@@ -1,3 +1,4 @@
+import { allowed, modules } from "../lib/features.mjs";
 import { logout } from "./actions.js";
 import { Icon } from "./icons.js";
 export function Brand() {
@@ -69,27 +70,15 @@ function Account({ user }) {
   );
 }
 export function Shell({ user, active, children }) {
-  const staff = user.role !== "student",
-    manage = ["admin", "manager"].includes(user.role);
-  const groups = [
-    [
-      "Workspace",
-      [
-        ["dashboard", "Dashboard"],
-        ...(staff ? [["leads", "Leads"]] : []),
-        ["tasks", "Tasks"],
-        ["commands", "Assistant"],
-      ],
-    ],
-    [
-      "People",
-      [
-        ...(staff ? [["referrals", "HR referrals"]] : []),
-        ["attendance", "Attendance"],
-        ...(manage ? [["team", "Team"]] : []),
-      ],
-    ],
-  ];
+  const nav = [
+    { id: "dashboard", title: "Dashboard", group: "Workspace" },
+    ...modules,
+    { id: "access", title: "Feature access", group: "Admin" },
+  ].filter((m) => allowed(user, m.id));
+  const groups = [...new Set(nav.map((m) => m.group))].map((group) => [
+    group,
+    nav.filter((m) => m.group === group).map((m) => [m.id, m.title]),
+  ]);
   const links = groups.map(([title, rows]) => (
     <div className="nav-group" key={title}>
       <div className="nav-heading">{title}</div>
@@ -167,6 +156,8 @@ export function Notice({ notice }) {
   const messages = {
     missing: "This record is unavailable. Choose a record from the list.",
     saved: "Changes saved.",
+    outdated:
+      "These settings changed in another session. Review the current selection and save again.",
     in: "Checked in. Your start time is recorded.",
     out: "Checked out. Your finish time is recorded.",
     assign: "Task assigned. It’s in the recipient’s Tasks list.",

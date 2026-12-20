@@ -135,6 +135,14 @@ try {
     assert.equal((await preflight.listCollections().toArray()).length, 1);
     await preflight.collection("leads").deleteOne({ bad: true });
     // Simulate the last released schemas and ensure the exact upgrade works in place.
+    for (const [name, extra] of [
+      ["departments", "features"],
+      ["commandDrafts", "manual"],
+    ]) {
+      const prior = structuredClone(collections[name]);
+      delete prior.properties[extra];
+      await preflight.createCollection(name, { validator: { $jsonSchema: prior } });
+    }
     const priorUsers = structuredClone(collections.users);
     priorUsers.properties.role.enum = ["admin", "manager", "employee"];
     const priorTasks = structuredClone(collections.tasks);

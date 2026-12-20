@@ -1,4 +1,5 @@
 import "server-only";
+import { check } from "../features.mjs";
 import { digest } from "../crypto.mjs";
 import { scope, briefFacts, deterministicBrief, LEAD_STATES, TASK_STATES } from "../policy.mjs";
 
@@ -82,7 +83,16 @@ async function rank(counts, actions, apiKey, request) {
     if ([401, 402, 403].includes(response.status)) return { status: "access" };
     return { status: "unavailable" };
   }
-  const data = await response.json();
+  if (!response.body || !response.headers.get("content-type")?.startsWith("application/json"))
+    return { status: "ai_invalid" };
+  const chunks = [];
+  let length = 0;
+  for await (const part of response.body) {
+    length += part.length;
+    if (length > 65536) return { status: "ai_invalid" };
+    chunks.push(part);
+  }
+  const data = JSON.parse(Buffer.concat(chunks).toString("utf8"));
   const choice = data?.choices?.[0],
     text = choice?.message?.content;
   if (
@@ -139,46 +149,144 @@ export async function buildBrief({
           ids.map((id, i) => i + 1 + ". " + actions.get(id)).join("\n"),
       };
     }
-    const existing = await summaries.findOne({ _id: key, expiresAt: { $gt: new Date() } });
-    if (existing && !existing.text) return { ...local, status: "busy" };
-    if (existing) {
-      const ids = JSON.parse(existing.text);
-      return validOrder(ids, actions) ? ranked(ids, "cached") : { ...local, status: "ai_invalid" };
-    }
-    if (!generate) return { ...local, status: "ready", canGenerate: true };
-
-    // A unique _id plus a short lease prevents duplicate calls across serverless instances.
-    const now = new Date(),
-      lease = new Date(now.getTime() + 30000);
-    try {
-      await summaries.updateOne(
-        { _id: key, expiresAt: { $lte: now } },
-        { $set: { expiresAt: lease }, $unset: { text: "" } },
-        { upsert: true },
-      );
-    } catch (e) {
-      if (e?.code === 11000) return { ...local, status: "busy" };
-      throw e;
-    }
-    const reservation = { _id: key, expiresAt: lease };
-    let saved = false;
-    try {
-      if (
-        !(await rateLimit("ai-user:" + user.id, 3, 3600000)) ||
-        !(await rateLimit("ai-global", budget, 86400000))
-      )
-        return { ...local, status: "limited" };
-      const result = await rank(counts, actions, env.OPENROUTER_API_KEY.trim(), request);
-      if (!result.ids) return { ...local, status: result.status };
-      const receipt = await summaries.updateOne(reservation, {
-        $set: { text: JSON.stringify(result.ids), expiresAt: new Date(Date.now() + 900000) },
-      });
-      saved = receipt.modifiedCount === 1;
-      return saved ? ranked(result.ids, "generated") : { ...local, status: "unavailable" };
-    } finally {
-      if (!saved) await summaries.deleteOne(reservation);
-    }
+    const result = await cachedRank({
+      user,
+      key,
+      counts,
+      actions,
+      generate,
+      summaries,
+      rateLimit,
+      budget,
+      env,
+      request,
+    });
+    return result.ids ? ranked(result.ids, result.status) : { ...local, ...result };
   } catch {
     return { ...local, status: "unavailable" };
+  }
+}
+
+async function cachedRank({
+  user,
+  key,
+  counts,
+  actions,
+  generate,
+  summaries,
+  rateLimit,
+  budget,
+  env,
+  request,
+}) {
+  const existing = await summaries.findOne({ _id: key, expiresAt: { $gt: new Date() } });
+  if (existing && !existing.text) return { status: "busy" };
+  if (existing) {
+    const ids = JSON.parse(existing.text);
+    return validOrder(ids, actions) ? { ids, status: "cached" } : { status: "ai_invalid" };
+  }
+  if (!generate) return { status: "ready", canGenerate: true };
+
+  // A unique _id plus a short lease prevents duplicate calls across serverless instances.
+  const now = new Date(),
+    lease = new Date(now.getTime() + 30000);
+  try {
+    await summaries.updateOne(
+      { _id: key, expiresAt: { $lte: now } },
+      { $set: { expiresAt: lease }, $unset: { text: "" } },
+      { upsert: true },
+    );
+  } catch (e) {
+    if (e?.code === 11000) return { status: "busy" };
+    throw e;
+  }
+  const reservation = { _id: key, expiresAt: lease };
+  let saved = false;
+  try {
+    if (
+      !(await rateLimit("ai-user:" + user.id, 3, 3600000)) ||
+      !(await rateLimit("ai-global", budget, 86400000))
+    )
+      return { status: "limited" };
+    const result = await rank(counts, actions, env.OPENROUTER_API_KEY.trim(), request);
+    if (!result.ids) return { status: result.status };
+    const receipt = await summaries.updateOne(reservation, {
+      $set: { text: JSON.stringify(result.ids), expiresAt: new Date(Date.now() + 900000) },
+    });
+    saved = receipt.modifiedCount === 1;
+    return saved ? { ids: result.ids, status: "generated" } : { status: "unavailable" };
+  } finally {
+    if (!saved) await summaries.deleteOne(reservation);
+  }
+}
+
+// Chat shares the brief's lease, spend limits and output validator. Only fixed
+// identifiers and non-negative counts may cross the provider boundary.
+export async function rankChat({
+  user,
+  stats,
+  date,
+  summaries,
+  rateLimit,
+  env = process.env,
+  request = fetch,
+}) {
+  check(user, "chat");
+  const counts = {},
+    actions = new Map();
+  const rules = [
+    ["tasks", "overdue", "Confirm a recovery date for overdue tasks."],
+    ["referrals", "pending", "Review pending referrals and arrange first contact."],
+    ["leads", "callback", "Schedule callbacks and record their outcomes."],
+    ["attendance", "unmarked", "Verify unmarked attendance before recording any absence."],
+    ["referrals", "interview_scheduled", "Confirm interview arrangements with candidates."],
+    ["leads", "interested", "Agree on a next step with interested leads."],
+    ["leads", "untouched", "Assign a first contact for new leads."],
+    ["tasks", "in_progress", "Check ongoing work for blockers."],
+    ["tasks", "open", "Review owners and deadlines for open tasks."],
+    ["attendance", "absent", "Review coverage for absent team members."],
+    ["referrals", "contacted", "Follow up with candidates already contacted."],
+  ];
+  for (const [area, id, action] of rules) {
+    if (!Object.hasOwn(stats, area)) continue;
+    check(user, area);
+    const n = stats[area][id];
+    if (!Number.isSafeInteger(n) || n < 0) throw Error("Invalid count");
+    counts[id] = n;
+    if (n) actions.set(id, action);
+  }
+  const fallback = [...actions.values()].slice(0, 2);
+  const budget = getBudget(env);
+  if (actions.size < 2 || !budget) return { picks: fallback, source: "Local priorities" };
+  try {
+    const key = digest(
+      JSON.stringify({ chat: 1, scope: scope(user), date, counts, model, instructions }),
+    );
+    const result = await cachedRank({
+      user,
+      key,
+      counts,
+      actions,
+      generate: true,
+      summaries,
+      rateLimit,
+      budget,
+      env,
+      request,
+    });
+    if (result.ids)
+      return {
+        picks: result.ids.map((id) => actions.get(id)),
+        source: result.status === "cached" ? "OpenRouter · cached" : "OpenRouter · AI ranked",
+      };
+    return {
+      picks: fallback,
+      source:
+        result.status === "limited"
+          ? "Local priorities · AI limit reached"
+          : "Local priorities · AI unavailable",
+    };
+  } catch {
+    return { picks: fallback, source: "Local priorities · AI unavailable" };
   }
 }

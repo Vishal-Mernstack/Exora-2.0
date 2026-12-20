@@ -5,7 +5,7 @@
 Use the serverless-crm directory. Follow [the database upgrade guide](DATABASE.md) before enabling the new workflows. Back up the intended database and test on a copy, then run `npm ci` and `npm run setup` with a temporary setup identity. Setup adds three collections, upgrades the original user and task validators, and installs the indexes used to prevent duplicate records. Give the runtime account the listed permissions on the new collections. No extra AI key or worker is required.
 
 1. In Team, an administrator creates a student account in the department responsible for the student's tasks. Managers can assign work within their department. Administrators can assign across departments.
-2. Create or check the staff accounts in the seeded **Human Resources** department. This department is the shared HR inbox. Only assign trusted HR staff here. All non-student members of this department and administrators can review every referral.
+2. Create or check the staff accounts in the seeded **Human Resources** department. This department is the shared HR inbox. Only assign trusted HR staff here. Administrators and non-student members of this department with HR referrals enabled can review every referral.
 3. Sign in with each new account and replace the temporary password. Test with synthetic data first.
 
 ## Try a command

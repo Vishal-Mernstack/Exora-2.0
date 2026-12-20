@@ -12,12 +12,36 @@ export function listOptions(collection, query = {}) {
     Number(query.page) <= 2000
       ? Number(query.page)
       : 1;
-  return { q, status, owner, page };
+  const options = { q, status, owner, page };
+  if (collection === "tasks") {
+    if (query.view === "list") options.view = "list";
+    else
+      for (const state of TASK_STATES) {
+        const key = state + "Page";
+        if (
+          typeof query[key] === "string" &&
+          /^[1-9][0-9]{0,3}$/.test(query[key]) &&
+          Number(query[key]) <= 2000
+        )
+          options[key] = query[key];
+      }
+  }
+  return options;
 }
 export function listUrl(collection, opts, changes = {}) {
   const fields = { ...opts, ...changes };
   const params = new URLSearchParams();
-  for (const k of ["q", "status", "owner", "page", "edit", "new", "notice"]) {
+  for (const k of [
+    "q",
+    "status",
+    "owner",
+    "page",
+    "view",
+    ...TASK_STATES.map((s) => s + "Page"),
+    "edit",
+    "new",
+    "notice",
+  ]) {
     if (fields[k] && !(k === "page" && fields.page === 1)) params.set(k, fields[k]);
   }
   return "/" + collection + (params.size ? "?" + params.toString() : "");

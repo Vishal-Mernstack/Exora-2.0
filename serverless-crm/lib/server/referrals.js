@@ -1,10 +1,12 @@
 import "server-only";
+import { check } from "../features.mjs";
 import { oid } from "./db.js";
 import { scope, assertRole, STAFF, textField, enumField, emailField } from "../policy.mjs";
 import { refuse } from "./commands.js";
 
 export const stages = ["pending", "contacted", "interview_scheduled", "closed"];
 export async function referralAccess(d, user) {
+  check(user, "referrals");
   assertRole(user, ...STAFF);
   const hr = await d
     .collection("departments")
@@ -33,6 +35,7 @@ export async function referralPlan(d, user, input) {
     if (phone && !/^[+\d() .-]{5,30}$/.test(phone)) refuse("contact");
     return { ...base, kind: "newCandidate", name: textField(input.name, 120), email, phone };
   }
+  check(user, "leads");
   const lookup = input.leadId
     ? { _id: oid(input.leadId) }
     : { name: textField(input.candidate, 120) };

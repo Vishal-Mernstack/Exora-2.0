@@ -1,9 +1,11 @@
 "use server";
+import { securityEvent } from "../lib/server/security.js";
 import { listUrl, listOptions } from "../lib/listing.mjs";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import {
   requireUser,
+  requireFeature,
   createSession,
   destroySession,
   rateLimit,
@@ -33,14 +35,16 @@ function go(path, status) {
   revalidatePath(path);
   redirect(path + "?notice=" + status);
 }
-async function change(path, handler, form) {
+async function change(user, path, handler, form) {
   let status = "saved";
   try {
+    if (!(await rateLimit("writes:" + user.id, 60, 60000))) throw Error("Limit");
     await handler();
   } catch {
+    securityEvent("write.failed", user);
     status = "failed";
   }
-  if (form && status === "saved") {
+  if (form) {
     const collection = path.slice(1);
     const source = new URLSearchParams(String(form.get("returnList") || "").slice(0, 1400));
     revalidatePath(path);
@@ -65,8 +69,11 @@ export async function login(form) {
     const verified = await verifyPassword(password, doc?.passwordHash);
     if (!doc?.active || !verified) throw new Error("Invalid");
     user = safeUser(doc);
+    await destroySession();
     await createSession(user);
+    securityEvent("login.success", user);
   } catch {
+    securityEvent("login.failed");
     redirect("/login?notice=invalid");
   }
   redirect(user.needsPasswordChange ? "/password" : "/dashboard");
@@ -99,13 +106,15 @@ export async function changePassword(form) {
     await d.collection("sessions").deleteMany({ userId: user.id });
     await destroySession();
     changed = true;
-  } catch {}
+  } catch {
+    securityEvent("password.failed", user);
+  }
   if (!changed) redirect("/password?notice=failed");
   redirect("/login?notice=password");
 }
 export async function addDepartment(form) {
-  const user = await requireUser();
-  await change("/team", async () => {
+  const user = await requireFeature("team");
+  await change(user, "/team", async () => {
     assertRole(user, "admin");
     const name = textField(form.get("name"), 60),
       key = name.toLowerCase();
@@ -115,8 +124,8 @@ export async function addDepartment(form) {
   });
 }
 export async function addUser(form) {
-  const user = await requireUser();
-  await change("/team", async () => {
+  const user = await requireFeature("team");
+  await change(user, "/team", async () => {
     assertRole(user, "admin");
     const name = textField(form.get("name"), 80),
       email = emailField(form.get("email")),
@@ -141,8 +150,8 @@ export async function addUser(form) {
   });
 }
 export async function deactivateUser(form) {
-  const user = await requireUser();
-  await change("/team", async () => {
+  const user = await requireFeature("team");
+  await change(user, "/team", async () => {
     assertRole(user, "admin");
     const id = validId(form.get("id")),
       d = await db();
@@ -173,36 +182,42 @@ function history(user, kind, detail) {
   return { at: new Date(), actorId: user.id, kind, ...detail };
 }
 export async function createLead(form) {
-  const user = await requireUser();
-  await change("/leads", async () => {
-    if (!canManage(user)) throw new Error("Forbidden");
-    const d = await db(),
-      target = await targetUser(user, d, form.get("ownerId"));
-    const name = textField(form.get("name"), 120),
-      company = textField(form.get("company"), 120, 0),
-      email = textField(form.get("email"), 254, 0),
-      phone = textField(form.get("phone"), 30, 0);
-    if (email) emailField(email);
-    const now = new Date(),
-      ownerId = String(target._id);
-    await d.collection("leads").insertOne({
-      name,
-      company,
-      email,
-      phone,
-      ownerId,
-      departmentId: target.departmentId,
-      status: "untouched",
-      version: 1,
-      createdAt: now,
-      updatedAt: now,
-      history: [history(user, "created", { ownerId, status: "untouched" })],
-    });
-  });
+  const user = await requireFeature("leads");
+  await change(
+    user,
+    "/leads",
+    async () => {
+      if (!canManage(user)) throw new Error("Forbidden");
+      const d = await db(),
+        target = await targetUser(user, d, form.get("ownerId"));
+      const name = textField(form.get("name"), 120),
+        company = textField(form.get("company"), 120, 0),
+        email = textField(form.get("email"), 254, 0),
+        phone = textField(form.get("phone"), 30, 0);
+      if (email) emailField(email);
+      const now = new Date(),
+        ownerId = String(target._id);
+      await d.collection("leads").insertOne({
+        name,
+        company,
+        email,
+        phone,
+        ownerId,
+        departmentId: target.departmentId,
+        status: "untouched",
+        version: 1,
+        createdAt: now,
+        updatedAt: now,
+        history: [history(user, "created", { ownerId, status: "untouched" })],
+      });
+    },
+    form,
+  );
 }
 export async function updateLead(form) {
-  const user = await requireUser();
+  const user = await requireFeature("leads");
   await change(
+    user,
     "/leads",
     async () => {
       assertRole(user, "admin", "manager", "employee");
@@ -233,8 +248,9 @@ export async function updateLead(form) {
   );
 }
 export async function reassignLead(form) {
-  const user = await requireUser();
+  const user = await requireFeature("leads");
   await change(
+    user,
     "/leads",
     async () => {
       if (!canManage(user)) throw new Error("Forbidden");
@@ -283,18 +299,24 @@ export async function reassignLead(form) {
   );
 }
 export async function createTask(form) {
-  const user = await requireUser();
-  await change("/tasks", async () => {
-    await assignTask(await db(), user, {
-      ownerId: form.get("ownerId"),
-      title: form.get("title"),
-      dueDate: form.get("dueDate"),
-    });
-  });
+  const user = await requireFeature("tasks");
+  await change(
+    user,
+    "/tasks",
+    async () => {
+      await assignTask(await db(), user, {
+        ownerId: form.get("ownerId"),
+        title: form.get("title"),
+        dueDate: form.get("dueDate"),
+      });
+    },
+    form,
+  );
 }
 export async function updateTask(form) {
-  const user = await requireUser();
+  const user = await requireFeature("tasks");
   await change(
+    user,
     "/tasks",
     async () => {
       const d = await db(),
@@ -324,9 +346,10 @@ export async function updateTask(form) {
   );
 }
 export async function generateSummary() {
-  const user = await requireUser();
+  const user = await requireFeature("leads", "tasks");
   let notice = "unavailable";
   try {
+    assertRole(user, "admin", "manager");
     const result = await summaryFor(user, true);
     notice = result.status;
   } catch {

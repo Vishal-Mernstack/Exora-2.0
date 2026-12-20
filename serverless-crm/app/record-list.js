@@ -1,5 +1,6 @@
-import { redirect } from "next/navigation";
-import { requireUser } from "../lib/server/auth.js";
+import { allowed } from "../lib/features.mjs";
+import { TaskBoard } from "./task-board.js";
+import { requireFeature } from "../lib/server/auth.js";
 import { records } from "../lib/server/records.js";
 import { canManage, dayKey, TASK_STATES, LEAD_STATES } from "../lib/policy.mjs";
 import { listUrl } from "../lib/listing.mjs";
@@ -24,6 +25,7 @@ function Filters({ collection, opts, targets, states, manager, filtered }) {
   const leads = collection === "leads";
   return (
     <form className="filters" role="search" action={"/" + collection}>
+      {opts.view && <input type="hidden" name="view" value={opts.view} />}
       <label className="searchbox">
         <Icon name="search" size={17} />
         <input
@@ -64,7 +66,7 @@ function Filters({ collection, opts, targets, states, manager, filtered }) {
         Apply
       </button>
       {filtered && (
-        <a className="link" href={"/" + collection}>
+        <a className="link" href={listUrl(collection, { view: opts.view })}>
           Clear
         </a>
       )}
@@ -81,6 +83,7 @@ function Create({ leads, targets, back }) {
         </a>
       </div>
       <form action={leads ? createLead : createTask} className="form-grid">
+        <input type="hidden" name="returnList" value={back.split("?")[1] || ""} />
         {leads ? (
           <>
             <Input name="name" label="Contact name" maxLength={120} />
@@ -132,7 +135,7 @@ function History({ events, people }) {
     </details>
   );
 }
-function Edit({ item, leads, states, targets, people, manager, back }) {
+function Edit({ canRefer, item, leads, states, targets, people, manager, back }) {
   const others = targets.filter((p) => p.value !== item.ownerId);
   const fields = (
     <>
@@ -179,7 +182,7 @@ function Edit({ item, leads, states, targets, people, manager, back }) {
             <button className="quiet">{leads ? "Transfer lead" : "Review transfer"}</button>
           </form>
         )}
-        {leads && (
+        {leads && canRefer && (
           <a href={"/referrals?lead=" + item._id} className="button quiet">
             <Icon name="referrals" size={16} />
             Refer to HR
@@ -195,11 +198,17 @@ function Edit({ item, leads, states, targets, people, manager, back }) {
 }
 
 export async function RecordList({ collection, query }) {
-  const user = await requireUser(),
+  const user = await requireFeature(collection),
     leads = collection === "leads",
     manager = canManage(user);
-  if (leads && user.role === "student") redirect("/tasks");
-  const { opts, rows, targets, hasNext, selected } = await records(user, collection, query);
+  const board = !leads && query.view !== "list";
+  const { opts, rows, targets, hasNext, selected, lanes } = await records(
+    user,
+    collection,
+    query,
+    undefined,
+    board,
+  );
   const people = new Map(targets.map((p) => [p.value, p]));
   const states = leads ? LEAD_STATES : TASK_STATES,
     today = dayKey();
@@ -207,14 +216,18 @@ export async function RecordList({ collection, query }) {
     newPage = listUrl(collection, opts, { new: 1 });
   const filtered = !!(opts.status || opts.q || opts.owner);
   const adding = manager && query.new === "1";
-  const label = leads ? "Leads" : "Tasks";
+  const label = leads ? "Leads" : board ? "Task board" : "Task list";
   const newLabel = leads ? "Add lead" : "Assign task";
   return (
     <Shell user={user} active={collection}>
       <Header
         title={label}
         sub={
-          leads ? "Contacts, owners and sales progress." : "Assignments, deadlines and progress."
+          leads
+            ? "Contacts, owners and sales progress."
+            : board
+              ? "Drag a card or choose Move to update its status."
+              : "Assignments, deadlines and progress."
         }
       >
         {manager && !adding && <NewLink href={newPage}>{newLabel}</NewLink>}
@@ -223,120 +236,154 @@ export async function RecordList({ collection, query }) {
       {adding ? (
         <Create leads={leads} targets={targets} back={back} />
       ) : (
-        selected && <Edit {...{ item: selected, leads, targets, people, states, manager, back }} />
+        selected && (
+          <Edit
+            canRefer={allowed(user, "referrals")}
+            {...{ item: selected, leads, targets, people, states, manager, back }}
+          />
+        )
       )}
-      <section className="panel data-list">
-        <Filters {...{ collection, opts, targets, states, manager, filtered }} />
-        {rows.length ? (
-          <div className="table-wrap">
-            <table className="responsive records">
-              <thead>
-                <tr>
-                  <th>{leads ? "Lead" : "Task"}</th>
-                  <th>{leads ? "Contact" : "Due date"}</th>
-                  {manager && <th>Owner</th>}
-                  <th>Status</th>
-                  <th className="right">Action</th>
-                </tr>
-              </thead>
-              <tbody>
-                {rows.map((r) => {
-                  const href = listUrl(collection, opts, { edit: String(r._id) }),
-                    person = people.get(r.ownerId),
-                    name = leads ? r.name : r.title;
-                  const late = !leads && r.status !== "completed" && r.dueDate < today;
-                  return (
-                    <tr
-                      key={String(r._id)}
-                      className={query.edit === String(r._id) ? "selected" : undefined}
-                    >
-                      <td>
-                        <a className="identity" href={href}>
-                          {leads && <Avatar name={name} />}
-                          <span>
-                            <b>{name}</b>
-                            {leads && r.company && <small>{r.company}</small>}
-                          </span>
-                        </a>
-                      </td>
-                      {leads ? (
-                        <td data-label="Contact">
-                          {r.email && <span>{r.email}</span>}
-                          {r.phone && <small>{r.phone}</small>}
-                          {!r.email && !r.phone && "—"}
-                        </td>
-                      ) : (
-                        <td data-label="Due date" className={late ? "overdue" : undefined}>
-                          {displayDay(r.dueDate, true)}
-                          {late && <small>Overdue</small>}
-                        </td>
-                      )}
-                      {manager && (
-                        <td data-label="Owner">
-                          {person ? (
-                            <span className="identity">
-                              <Avatar name={person.name} />
-                              <span>
-                                {person.name}
-                                <small>{labelFor(person.role)}</small>
-                              </span>
-                            </span>
-                          ) : (
-                            "Inactive member"
-                          )}
-                        </td>
-                      )}
-                      <td data-label="Status">
-                        <State status={r.status} />
-                      </td>
-                      <td className="right">
-                        <a href={href} className="link edit" aria-label={"Edit " + name}>
-                          <Icon name="edit" size={15} />
-                          Edit
-                        </a>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        ) : (
-          <Empty
-            icon={collection}
-            title={filtered ? "No matching " + collection : "No " + collection + " here yet"}
+      {!leads && (
+        <nav className="tabs task-tabs" aria-label="Task views">
+          <a
+            href={listUrl(collection, opts, { view: "", page: 1 })}
+            aria-current={board ? "page" : undefined}
           >
-            {filtered || opts.page > 1 ? (
-              <a href={"/" + collection} className="link">
-                Show all {collection}
-              </a>
-            ) : manager && !adding ? (
-              <a className="link" href={newPage}>
-                {newLabel}
-              </a>
+            <Icon name="board" size={16} />
+            Board
+          </a>
+          <a
+            href={listUrl(collection, {
+              q: opts.q,
+              status: opts.status,
+              owner: opts.owner,
+              view: "list",
+            })}
+            aria-current={!board ? "page" : undefined}
+          >
+            <Icon name="menu" size={16} />
+            List
+          </a>
+        </nav>
+      )}
+      <section className={board ? "board-view" : "panel data-list"}>
+        <Filters {...{ collection, opts, targets, states, manager, filtered }} />
+        {board ? (
+          <TaskBoard {...{ lanes, user, opts, people, back, today }} />
+        ) : (
+          <>
+            {rows.length ? (
+              <div className="table-wrap">
+                <table className="responsive records">
+                  <thead>
+                    <tr>
+                      <th>{leads ? "Lead" : "Task"}</th>
+                      <th>{leads ? "Contact" : "Due date"}</th>
+                      {manager && <th>Owner</th>}
+                      <th>Status</th>
+                      <th className="right">Action</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {rows.map((r) => {
+                      const href = listUrl(collection, opts, { edit: String(r._id) }),
+                        person = people.get(r.ownerId),
+                        name = leads ? r.name : r.title;
+                      const late = !leads && r.status !== "completed" && r.dueDate < today;
+                      return (
+                        <tr
+                          key={String(r._id)}
+                          className={query.edit === String(r._id) ? "selected" : undefined}
+                        >
+                          <td>
+                            <a className="identity" href={href}>
+                              {leads && <Avatar name={name} />}
+                              <span>
+                                <b>{name}</b>
+                                {leads && r.company && <small>{r.company}</small>}
+                              </span>
+                            </a>
+                          </td>
+                          {leads ? (
+                            <td data-label="Contact">
+                              {r.email && <span>{r.email}</span>}
+                              {r.phone && <small>{r.phone}</small>}
+                              {!r.email && !r.phone && "—"}
+                            </td>
+                          ) : (
+                            <td data-label="Due date" className={late ? "overdue" : undefined}>
+                              {displayDay(r.dueDate, true)}
+                              {late && <small>Overdue</small>}
+                            </td>
+                          )}
+                          {manager && (
+                            <td data-label="Owner">
+                              {person ? (
+                                <span className="identity">
+                                  <Avatar name={person.name} />
+                                  <span>
+                                    {person.name}
+                                    <small>{labelFor(person.role)}</small>
+                                  </span>
+                                </span>
+                              ) : (
+                                "Inactive member"
+                              )}
+                            </td>
+                          )}
+                          <td data-label="Status">
+                            <State status={r.status} />
+                          </td>
+                          <td className="right">
+                            <a href={href} className="link edit" aria-label={"Edit " + name}>
+                              <Icon name="edit" size={15} />
+                              Edit
+                            </a>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
             ) : (
-              <small>New assignments will appear here.</small>
+              <Empty
+                icon={collection}
+                title={filtered ? "No matching " + collection : "No " + collection + " here yet"}
+              >
+                {filtered || opts.page > 1 ? (
+                  <a href={listUrl(collection, { view: opts.view })} className="link">
+                    Show all {collection}
+                  </a>
+                ) : manager && !adding ? (
+                  <a className="link" href={newPage}>
+                    {newLabel}
+                  </a>
+                ) : (
+                  <small>New assignments will appear here.</small>
+                )}
+              </Empty>
             )}
-          </Empty>
+            <div className="pagination">
+              <span>
+                {rows.length} {rows.length === 1 ? (leads ? "lead" : "task") : collection} on this
+                page · Page {opts.page}
+              </span>
+              <div>
+                {opts.page > 1 && (
+                  <a className="link" href={listUrl(collection, opts, { page: opts.page - 1 })}>
+                    Previous
+                  </a>
+                )}{" "}
+                {hasNext && (
+                  <a className="link" href={listUrl(collection, opts, { page: opts.page + 1 })}>
+                    Next →
+                  </a>
+                )}
+              </div>
+            </div>
+          </>
         )}
-        <div className="pagination">
-          <span>
-            {rows.length} {rows.length === 1 ? (leads ? "lead" : "task") : collection} on this page
-            · Page {opts.page}
-          </span>
-          <div>
-            {opts.page > 1 && (
-              <a className="link" href={listUrl(collection, opts, { page: opts.page - 1 })}>
-                Previous
-              </a>
-            )}{" "}
-            {hasNext && (
-              <a className="link" href={listUrl(collection, opts, { page: opts.page + 1 })}>
-                Next →
-              </a>
-            )}
-          </div>
-        </div>
       </section>
     </Shell>
   );

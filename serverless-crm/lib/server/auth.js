@@ -1,4 +1,6 @@
 import "server-only";
+import { allowed, profile } from "../features.mjs";
+import { securityEvent } from "./security.js";
 import { ROLES } from "../policy.mjs";
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
@@ -35,7 +37,31 @@ export async function userFromSession() {
     !/^[a-f0-9]{24}$/.test(doc.departmentId)
   )
     return null;
-  return safeUser(doc);
+  const user = safeUser(doc);
+  if (user.role === "admin") return user;
+  const dept = await d
+    .collection("departments")
+    .findOne(
+      { _id: oid(user.departmentId) },
+      {
+        projection: { key: 1, name: 1, ["features." + user.role + ".enabled"]: 1 },
+        maxTimeMS: 1600,
+      },
+    );
+  try {
+    return profile(user, dept);
+  } catch {
+    securityEvent("session.invalid_policy", user);
+    return null;
+  }
+}
+export async function requireFeature(...ids) {
+  const user = await requireUser();
+  if (!ids.length || !ids.every((id) => allowed(user, id))) {
+    securityEvent("route.denied", user);
+    redirect("/dashboard?notice=forbidden");
+  }
+  return user;
 }
 export async function requireUser(allowPasswordChange = false) {
   const user = await userFromSession();

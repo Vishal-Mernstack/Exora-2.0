@@ -10,7 +10,7 @@ const hash = { bsonType: "string", pattern: "^[a-f0-9]{64}$" };
 const str = (maxLength, minLength = 1) => ({ bsonType: "string", minLength, maxLength });
 const schema = (properties, required = Object.keys(properties)) => ({
   bsonType: "object",
-  required,
+  ...(required.length ? { required } : {}),
   properties,
   additionalProperties: false,
 });
@@ -81,8 +81,30 @@ const plan = schema(
   ["kind"],
 );
 
+const legacyDraft = schema({
+  _id: oid,
+  ownerId: id,
+  authVersion: positive,
+  departmentId: id,
+  role: { enum: ROLES },
+  plan,
+  expiresAt: date,
+});
+const legacyDepartment = schema({ _id: oid, key: str(180), name: str(60), createdAt: date });
+const enabled = { bsonType: "array", items: str(40), uniqueItems: true, maxItems: 32 };
+const policy = schema({
+  version: positive,
+  enabled,
+  history: { bsonType: "array", maxItems: 50, items: schema({ at: date, actorId: id, enabled }) },
+});
 export const collections = {
-  departments: schema({ _id: oid, key: str(180), name: str(60), createdAt: date }),
+  departments: schema(
+    {
+      ...legacyDepartment.properties,
+      features: schema({ manager: policy, employee: policy, student: policy }, []),
+    },
+    legacyDepartment.required,
+  ),
   users: schema({
     _id: oid,
     name: str(80),
@@ -101,15 +123,7 @@ export const collections = {
     true,
   ),
   tasks: workRecord(TASK_STATES, taskFields, true),
-  commandDrafts: schema({
-    _id: oid,
-    ownerId: id,
-    authVersion: positive,
-    departmentId: id,
-    role: { enum: ROLES },
-    plan,
-    expiresAt: date,
-  }),
+  commandDrafts: schema({ ...legacyDraft.properties, manual: bool }, legacyDraft.required),
   referrals: schema(
     {
       _id: oid,
@@ -187,8 +201,10 @@ export const collections = {
   }),
 };
 
-// Only the two exact, previously shipped validators may be upgraded automatically.
+// Only the exact, previously shipped validators may be upgraded automatically.
 const previous = {
+  departments: legacyDepartment,
+  commandDrafts: legacyDraft,
   users: {
     ...collections.users,
     properties: { ...collections.users.properties, role: { enum: STAFF } },

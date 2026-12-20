@@ -1,4 +1,5 @@
 import "server-only";
+import { check } from "../features.mjs";
 import { canManage, scope, dayKey, enumField, validDay, textField } from "../policy.mjs";
 import { oid } from "./db.js";
 import { refuse } from "./commands.js";
@@ -11,7 +12,7 @@ const punchable = (row, kind) =>
     : row?.status === "present" && !!row.checkIn && !row.checkOut;
 
 export async function punchPlan(d, user, { kind, day }, now = new Date()) {
-  scope(user);
+  check(user, "attendance");
   enumField(kind, ["in", "out"]);
   if (validDay(day) !== dayKey(now)) refuse("expired");
   const row = await d.collection("attendance").findOne(own(user, day));
@@ -54,6 +55,7 @@ export async function punch(d, user, request, now = new Date()) {
 }
 
 export async function markDay(d, user, { ownerId, day, status, version, note }, now = new Date()) {
+  check(user, "attendance");
   if (!canManage(user) || ownerId === user.id) refuse("forbidden");
   enumField(status, ["absent", "leave", "unmarked"]);
   if (validDay(day) > dayKey(now) || !Number.isSafeInteger(version) || version < 0) refuse("date");
@@ -81,6 +83,7 @@ export async function markDay(d, user, { ownerId, day, status, version, note }, 
 }
 
 export async function register(d, user, day) {
+  check(user, "attendance");
   validDay(day);
   const managed = canManage(user);
   const filter = scope(user);

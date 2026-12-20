@@ -1,0 +1,470 @@
+/* Keep columns fluid when a role has only one or two panels. */
+.module-grid,
+.role-grid,
+.access-grid {
+  display: grid;
+  gap: 18px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 267px), 1fr));
+  margin-bottom: 18px;
+}
+.role-grid {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 365px), 1fr));
+}
+.module-grid .panel,
+.role-grid .panel,
+.access-grid {
+  margin-bottom: 0;
+}
+@media (min-width: 1260px) {
+  .role-grid.extra {
+    grid-template-columns: repeat(auto-fit, minmax(310px, 1fr));
+  }
+  .extra .widget-stats {
+    grid-template-columns: 1fr 1fr;
+  }
+  .extra .widget-row .status {
+    white-space: normal;
+  }
+}
+.widget {
+  display: flex;
+  flex-direction: column;
+  gap: 13px;
+}
+.widget.panel {
+  padding-bottom: 0;
+}
+.widget.hiring .tile {
+  background: #efeefe;
+  color: #6550b6;
+}
+.widget.attendance .tile {
+  background: #dff6ec;
+  color: #08765d;
+}
+.widget-stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+  margin: 6px 0 10px;
+}
+.widget-stats > div {
+  padding: 10px 6px;
+  background: #f6f8fc;
+  border-radius: 9px;
+  text-align: center;
+}
+.widget-stats strong {
+  display: block;
+  font-size: 24px;
+  letter-spacing: -0.6px;
+}
+.widget-stats small {
+  font-size: 11.5px;
+  font-weight: 560;
+}
+.stat-present strong,
+.stat-closed strong {
+  color: var(--green);
+}
+.stat-absent strong {
+  color: var(--red);
+}
+.stat-pending strong,
+.stat-unmarked strong {
+  color: #97560b;
+}
+.stat-interview_scheduled strong {
+  color: var(--primary);
+}
+.widget-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  font-size: 13px;
+}
+.widget-row b {
+  flex: 1;
+  min-width: 78px;
+  font-weight: 550;
+  overflow-wrap: anywhere;
+}
+.widget-row:hover b {
+  color: var(--primary);
+  text-decoration: underline;
+}
+.widget-row .avatar {
+  height: 28px;
+  width: 28px;
+  font-size: 11px;
+}
+.waiting,
+.waiting > span {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  font-size: 13px;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+.waiting > span {
+  gap: 6px;
+  margin-right: 8px;
+}
+.waiting .avatar {
+  width: 26px;
+  height: 26px;
+  font-size: 11px;
+}
+.my-time {
+  margin: auto 0;
+}
+.my-time p {
+  margin-top: 14px;
+}
+.conversation:target {
+  scroll-margin-top: 90px;
+  border-color: var(--primary);
+}
+.access-grid label {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 15px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  cursor: pointer;
+}
+.access-grid label:has(input:checked) {
+  background: #f5f8ff;
+  border-color: #cad9ff;
+}
+.access-grid input {
+  width: 19px;
+  height: 19px;
+  min-height: 0;
+  margin-left: auto;
+  accent-color: var(--primary);
+}
+.task-tabs a {
+  display: flex;
+  gap: 7px;
+  align-items: center;
+}
+.board-view .filters {
+  padding: 0;
+  margin: 0 0 20px;
+}
+.board-view .searchbox {
+  max-width: 360px;
+}
+.board {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+.lane {
+  padding: 10px;
+  background: #eaeef5;
+  border-radius: 11px;
+  min-height: 360px;
+  min-width: 0;
+  transition: background 0.15s;
+}
+.lane h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #475773;
+  font-size: 11.5px;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  padding: 7px 5px 14px;
+}
+.lane h2:before {
+  content: "";
+  width: 8px;
+  height: 8px;
+  border-radius: 100%;
+  background: #78869a;
+}
+.lane[data-lane="in_progress"] h2:before {
+  background: #3167e0;
+}
+.lane[data-lane="completed"] h2:before {
+  background: #148669;
+}
+.lane h2 span {
+  border-radius: 6px;
+  min-width: 22px;
+  background: #dae2ee;
+  padding: 2px 6px;
+  text-align: center;
+}
+.lane-empty,
+.lane-pages {
+  text-align: center;
+  color: var(--muted);
+  font-size: 13px;
+  padding: 18px 4px;
+}
+.lane-pages a {
+  color: var(--primary);
+  margin: 0 6px;
+}
+.board[data-target="open"] [data-lane="open"],
+.board[data-target="in_progress"] [data-lane="in_progress"],
+.board[data-target="completed"] [data-lane="completed"] {
+  background: #dae7ff;
+  outline: 2px dashed var(--primary);
+}
+.task-card {
+  cursor: grab;
+  border-radius: 8px;
+  background: white;
+  padding: 14px;
+  margin-bottom: 9px;
+  box-shadow: 0 1px 2px #132c5220;
+  border: 1px solid #dee4ee;
+}
+.task-card:hover,
+.task-card:focus-within {
+  border-color: #a4baf1;
+  box-shadow: 0 3px 8px #15337a12;
+}
+.task-card:active {
+  cursor: grabbing;
+}
+.task-card > a {
+  font-size: 14px;
+  font-weight: 560;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.task-card > a:hover {
+  color: var(--primary);
+  text-decoration: underline;
+}
+.card-meta,
+.card-foot,
+.ticket,
+.owner,
+.card-meta time,
+.card-meta summary {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.card-meta,
+.card-foot {
+  color: #52627a;
+  font-size: 12px;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.card-meta {
+  margin: 15px 0 10px;
+}
+.card-meta time {
+  background: #f2f5fa;
+  border-radius: 5px;
+  font-size: 11.5px;
+  padding: 4px 6px;
+  font-weight: 550;
+}
+.card-meta .late {
+  background: #fff0ed;
+  color: #ab3128;
+}
+.card-meta details {
+  position: relative;
+  margin-left: auto;
+}
+.card-meta summary {
+  list-style: none;
+  padding: 6px 3px;
+}
+.card-meta details[open] summary,
+.card-meta summary:hover {
+  color: var(--primary);
+}
+.card-meta form {
+  z-index: 1;
+  background: white;
+  padding: 5px;
+  position: absolute;
+  right: 0;
+  border: 1px solid var(--line);
+  box-shadow: 0 6px 18px #19398921;
+  border-radius: 8px;
+}
+.card-meta button {
+  display: flex;
+  justify-content: flex-start;
+  color: var(--ink);
+  background: white;
+  width: 100%;
+  font-size: 12px;
+  box-shadow: none;
+}
+.card-meta button:hover:not(:disabled) {
+  background: var(--soft);
+}
+.ticket {
+  font-weight: 600;
+  font-size: 11.5px;
+  letter-spacing: 0.1px;
+}
+.ticket svg {
+  background: var(--primary);
+  color: white;
+  border-radius: 3px;
+}
+.task-card[data-card="completed"] .ticket {
+  text-decoration: line-through;
+}
+.task-card[data-card="completed"] .ticket svg {
+  background: var(--green);
+}
+.owner {
+  min-width: 0;
+  margin-left: auto;
+  flex: 1;
+  justify-content: flex-end;
+}
+.owner > span:first-child {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.owner .avatar {
+  width: 26px;
+  height: 26px;
+  flex: none;
+  font-size: 11px;
+}
+.chat {
+  max-width: 940px;
+  margin: auto;
+  display: grid;
+  gap: 16px;
+}
+.chat-start {
+  padding: 56px 0;
+  text-align: center;
+  color: var(--muted);
+}
+.chat-start h2 {
+  font-size: 21px;
+  margin: 12px 0 8px;
+  color: var(--ink);
+}
+.chat-start .tile {
+  width: 48px;
+  height: 48px;
+  color: var(--violet);
+  background: #eeeeff;
+}
+.turn {
+  padding: 12px 0;
+}
+.turn p {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.question {
+  border-radius: 14px 14px 3px 14px;
+  margin-left: auto;
+  margin-bottom: 16px;
+  max-width: 90%;
+  width: fit-content;
+  color: #214697;
+  background: var(--soft);
+  padding: 12px 18px;
+}
+.answer {
+  border-left: 3px solid #c5ccf7;
+  padding-left: 16px;
+}
+.answer small {
+  font-weight: 560;
+  color: var(--violet);
+  margin-bottom: 8px;
+}
+.chat form {
+  display: flex;
+  gap: 10px;
+}
+.chat input {
+  min-width: 0;
+  flex: 1;
+}
+.prompts button {
+  padding: 7px 12px;
+  min-height: 34px;
+  color: #304b8d;
+  font-size: 12.5px;
+  white-space: normal;
+}
+@media (max-width: 1150px) {
+  .board {
+    gap: 9px;
+  }
+  .lane {
+    padding: 7px;
+  }
+  .task-card {
+    padding: 10px;
+  }
+  .card-foot .owner {
+    flex: auto;
+    max-width: 100%;
+  }
+}
+@media (max-width: 800px) {
+  .board-view .searchbox {
+    max-width: unset;
+  }
+  .board {
+    grid-template-columns: repeat(3, minmax(270px, 1fr));
+    overflow-x: auto;
+    scroll-snap-type: x proximity;
+    padding: 3px 0 18px;
+    align-items: start;
+  }
+  .lane {
+    scroll-snap-align: start;
+    min-height: 225px;
+    padding-bottom: 86px;
+  }
+  .card-meta summary {
+    padding: 11px 5px;
+  }
+  .task-card {
+    padding: 12px;
+  }
+  .role-grid,
+  .module-grid {
+    grid-template-columns: 1fr;
+  }
+  .chat {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .chat-start {
+    padding: 24px 0;
+  }
+}
+@media (max-width: 400px) {
+  .widget-stats {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .widget-row .status {
+    white-space: normal;
+  }
+  .head-actions .button {
+    padding: 8px 10px;
+  }
+}

@@ -1,5 +1,6 @@
 import localFont from "next/font/local";
 import "./globals.css";
+import "./workspace.css";
 
 // Reuse the variable font bundled in the pinned Next package, with no third-party requests.
 const geist = localFont({

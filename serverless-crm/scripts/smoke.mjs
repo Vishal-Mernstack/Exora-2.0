@@ -28,6 +28,9 @@ try {
     "/team",
     "/password",
     "/commands",
+    "/review",
+    "/access",
+    "/chat",
     "/referrals",
     "/attendance",
   ]) {
@@ -37,6 +40,15 @@ try {
     assert.match(r.headers.get("content-security-policy") || "", /'nonce-[^']+'/);
     console.log("PASS", page, "unauthenticated redirect");
   }
+  for (const origin of ["https://example.invalid", null]) {
+    const r = await fetch(base + "/tasks", {
+      method: "POST",
+      headers: origin ? { origin } : {},
+      redirect: "manual",
+    });
+    assert.equal(r.status, 403);
+  }
+  console.log("PASS missing and mismatched write origins rejected");
   for (const id of ["hr", "sales", "tasks"]) {
     const frame = await fetch(base + "/panels/" + id, { redirect: "manual" });
     assert.equal(frame.status, 401);

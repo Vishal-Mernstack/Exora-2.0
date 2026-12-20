@@ -6,7 +6,7 @@ Use a dedicated MongoDB database for one organization. Keep development, preview
 
 | Collection | Stored fields and constraints | Application database account |
 | --- | --- | --- |
-| departments | Unique lowercase key, display name and creation date | find, insert |
+| departments | Unique key, display name, creation date and optional versioned role settings with 50 recent changes per role | find, insert, update |
 | users | Unique normalized email, salted password hash, active flag, department, role and session version | find, insert, update |
 | leads | Contact details, department, owner, status, version and bounded history | find, insert, update |
 | tasks | Title, ISO due date, department, owner, status, version and bounded history | find, insert, update |
@@ -26,7 +26,7 @@ A user references a department. Leads and tasks reference both the responsible u
 
 1. Create a backup and test the upgrade on a separate database. Configure trusted network access, verified TLS and a dedicated database name. Production connections require TLS. Local development can use loopback without TLS.
 2. Set the application account in `MONGODB_URI` and the database in `MONGODB_DB`. Use a temporary local-only `MONGODB_SETUP_URI` for the setup account on the same cluster. If omitted, setup uses `MONGODB_URI`. For a first install, set both bootstrap variables in a private local environment file. Never deploy the privileged setup URI or bootstrap values.
-3. Run `npm ci` and then `npm run setup` from this directory, during a maintenance window for existing installations. Setup preflights all eleven collections before schema writes. The original Exora user and task validators are upgraded only on an exact match. It stops on incompatible records or a different custom validator. Inspect and migrate those records privately. Do not disable validation to get past a failure.
+3. Run `npm ci` and then `npm run setup` from this directory, during a maintenance window for existing installations. Setup preflights all eleven collections before schema writes. The previous user, task, department and command draft validators are upgraded only on an exact match. It stops on incompatible records or a different custom validator. Inspect and migrate those records privately. Do not disable validation to get past a failure.
 4. Setup creates missing collections, installs strict validators, indexes and six starter departments, and creates the first administrator only when needed. Collection changes are sequential. After an interrupted run, resolve the reported issue and rerun setup. This operation does not drop collections or rewrite existing customer records.
 5. Remove privileged credentials from the local environment and revoke temporary database access. Sign in, rotate the administrator password and test separate manager and employee accounts before using real records.
 

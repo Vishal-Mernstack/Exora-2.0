@@ -1,5 +1,5 @@
-import { redirect } from "next/navigation";
-import { requireUser } from "../../lib/server/auth.js";
+import { allowed } from "../../lib/features.mjs";
+import { requireFeature } from "../../lib/server/auth.js";
 import { db, oid } from "../../lib/server/db.js";
 import { scope } from "../../lib/policy.mjs";
 import { referralAccess, stages } from "../../lib/server/referrals.js";
@@ -18,8 +18,8 @@ import {
 } from "../ui.js";
 export const dynamic = "force-dynamic";
 export default async function Referrals({ searchParams }) {
-  const user = await requireUser();
-  if (user.role === "student") redirect("/tasks");
+  const user = await requireFeature("referrals");
+
   const q = await searchParams,
     d = await db(),
     page = pageNumber(q.page);
@@ -33,7 +33,7 @@ export default async function Referrals({ searchParams }) {
       .skip((page - 1) * 15)
       .limit(16)
       .toArray(),
-    typeof q.lead === "string" && /^[a-f0-9]{24}$/.test(q.lead)
+    allowed(user, "leads") && typeof q.lead === "string" && /^[a-f0-9]{24}$/.test(q.lead)
       ? d
           .collection("leads")
           .findOne(
@@ -81,12 +81,16 @@ export default async function Referrals({ searchParams }) {
             <button>Review referral</button>
           </form>
           <p className="muted">
-            Share only authorized contact details. For an existing lead, choose Edit and then Refer
-            to HR in{" "}
-            <a className="link" href="/leads">
-              Leads
-            </a>
-            .
+            Share only authorized contact details.{" "}
+            {allowed(user, "leads") && (
+              <>
+                For an existing lead, choose Edit and then Refer to HR in{" "}
+                <a className="link" href="/leads">
+                  Leads
+                </a>
+                .
+              </>
+            )}
           </p>
         </section>
       )}
@@ -99,7 +103,7 @@ export default async function Referrals({ searchParams }) {
         </a>
       </div>
       {rows.slice(0, 15).map((row) => (
-        <article key={String(row._id)} className="panel conversation">
+        <article id={"ref-" + row._id} key={String(row._id)} className="panel conversation">
           <div className="panel-top">
             <h2>{row.name}</h2>
             <State status={row.status} />

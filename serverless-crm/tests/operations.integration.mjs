@@ -7,6 +7,9 @@ import { register, markDay, punch } from "../lib/server/attendance.js";
 import { referralAccess, replyToReferral } from "../lib/server/referrals.js";
 import { dayKey, scope } from "../lib/policy.mjs";
 import { records, upcoming } from "../lib/server/records.js";
+import { setFeatures } from "../lib/server/access.js";
+import { profile } from "../lib/features.mjs";
+import { hiring, workload, attendanceToday } from "../lib/server/insights.js";
 import { safeUser } from "../lib/server/db.js";
 
 export async function checkOperations(db, admin) {
@@ -163,6 +166,56 @@ export async function checkOperations(db, admin) {
   assert.equal(+mine.recent[0].checkOut, +finish);
   assert.ok((await register(db, manager, day)).rows.every((r) => r.id !== other.id));
   assert.ok((await register(db, safeUser(admin), day)).rows.some((r) => r.id === other.id));
+  const board = await records(
+    student,
+    "tasks",
+    { owner: staff.id, q: "submit CV" },
+    async () => db,
+    true,
+  );
+  assert.equal(board.lanes.flatMap((l) => l.items).length, 1);
+  assert.equal(board.lanes[0].items[0].ownerId, student.id);
+  const signal = AbortSignal.timeout(3500);
+  assert.equal((await hiring(db, recruiter, signal)).counts.pending, 1);
+  assert.equal((await hiring(db, manager, signal)).counts.pending, 0);
+  assert.equal((await attendanceToday(db, manager, signal, day)).counts.present, 2);
+  assert.ok((await workload(db, manager, signal, day)).every((item) => item.id !== other.id));
+  const pending = await plan(manager, "Assign review to Neha");
+  const settings = {
+    departmentId: manager.departmentId,
+    role: "manager",
+    version: 0,
+    enabled: ["chat", "commands"],
+  };
+  const current = async () =>
+    profile(
+      manager,
+      await db.collection("departments").findOne({ _id: new ObjectId(manager.departmentId) }),
+    );
+  await setFeatures(db, safeUser(admin), settings);
+  await assert.rejects(setFeatures(db, safeUser(admin), settings), /Stale/);
+  const restricted = await current();
+  assert.equal(await readDraft(db, restricted, pending, now), null);
+  await assert.rejects(yes(restricted, pending), /Forbidden/);
+  await assert.rejects(findTasks(restricted, {}), /Forbidden/);
+  await setFeatures(db, safeUser(admin), {
+    ...settings,
+    enabled: ["tasks", "referrals"],
+    version: 1,
+  });
+  const manualUser = await current();
+  assert.equal(await readDraft(db, manualUser, exact, now), null);
+  await assert.rejects(yes(manualUser, exact), /expired/);
+  const manualDraft = await prepare(
+    db,
+    manualUser,
+    { kind: "newCandidate", name: "Candidate", phone: "123456", email: "", note: "Arrange call" },
+    now,
+    true,
+  );
+  assert.ok(await readDraft(db, manualUser, manualDraft, now));
+  assert.equal(await yes(manualUser, manualDraft), "newCandidate");
+  console.log("PASS board scope, role policy updates, pending commands and dashboard queries");
   console.log(
     "PASS command ownership, one-time confirmation, task transfer, HR updates and attendance concurrency",
   );

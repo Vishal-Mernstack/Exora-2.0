@@ -1,5 +1,8 @@
 // Small inline symbols keep navigation and forms usable without icon scripts or external assets.
 const symbols = {
+  board: "M3 4h18v16H3z M9 4v16m6-16v16",
+  chat: "M4 3h16a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H9l-6 4V5a2 2 0 0 1 1-2z M8 9h9M8 13h5",
+  access: "M12 2 3 6v6q1 7 9 10 8-3 9-10V6z M8 12l3 3 5-6",
   dashboard:
     "M3 4a1 1 0 0 1 1-1h5a1 1 0 0 1 1 1v5a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z",
   leads:

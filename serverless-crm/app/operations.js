@@ -1,4 +1,6 @@
 "use server";
+import { check, allowed } from "../lib/features.mjs";
+import { securityEvent } from "../lib/server/security.js";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { requireUser, rateLimit } from "../lib/server/auth.js";
@@ -16,6 +18,8 @@ async function run(fallback, work) {
     if (!(await rateLimit("operations:" + user.id, 40, 60000))) refuse("slow");
     to = await work(await db(), user);
   } catch (e) {
+    securityEvent("operation.failed", user);
+    if (!allowed(user, fallback.slice(1))) fallback = "/dashboard";
     to =
       fallback +
       "?notice=" +
@@ -27,6 +31,7 @@ async function run(fallback, work) {
 export async function preview(form) {
   await run("/commands", async (d, user) => {
     let input;
+    const manual = ["candidate", "task", "lead"].includes(form.get("source"));
     switch (form.get("source")) {
       case "task":
         input = {
@@ -54,6 +59,7 @@ export async function preview(form) {
         };
         break;
       default:
+        check(user, "commands");
         try {
           input = parseCommand(form.get("command"));
         } catch (e) {
@@ -61,7 +67,10 @@ export async function preview(form) {
           refuse();
         }
     }
-    return "/commands?preview=" + (await prepare(d, user, input));
+    return (
+      (allowed(user, "commands") ? "/commands?preview=" : "/review?preview=") +
+      (await prepare(d, user, input, new Date(), manual))
+    );
   });
 }
 export async function decide(form) {
@@ -73,7 +82,7 @@ export async function decide(form) {
       form.get("decision") === "confirm",
     );
     const destination = {
-      cancelled: "/commands",
+      cancelled: allowed(user, "commands") ? "/commands" : "/dashboard",
       assign: "/tasks",
       transfer: "/tasks",
       refer: "/referrals",
@@ -87,6 +96,7 @@ export async function decide(form) {
 }
 export async function reply(form) {
   await run("/referrals", async (d, user) => {
+    check(user, "referrals");
     await replyToReferral(d, user, {
       id: validId(form.get("id")),
       version: versionField(form.get("version")),
@@ -99,6 +109,7 @@ export async function reply(form) {
 }
 export async function clock(form) {
   await run("/attendance", async (d, user) => {
+    check(user, "attendance");
     const day = validDay(form.get("day"));
     await punch(d, user, {
       kind: form.get("kind"),
@@ -111,6 +122,7 @@ export async function clock(form) {
 }
 export async function recordAbsence(form) {
   await run("/attendance", async (d, user) => {
+    check(user, "attendance");
     const day = validDay(form.get("day"));
     await markDay(d, user, {
       ownerId: validId(form.get("ownerId")),

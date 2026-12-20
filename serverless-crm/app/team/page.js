@@ -1,4 +1,4 @@
-import { requireUser } from "../../lib/server/auth.js";
+import { requireFeature } from "../../lib/server/auth.js";
 import { db, oid } from "../../lib/server/db.js";
 import { Icon } from "../icons.js";
 import { redirect } from "next/navigation";
@@ -6,7 +6,7 @@ import { addDepartment, addUser, deactivateUser } from "../actions.js";
 import { Avatar, labelFor, NewLink, Shell, Header, Notice, Input, Select } from "../ui.js";
 export const dynamic = "force-dynamic";
 export default async function Team({ searchParams }) {
-  const user = await requireUser();
+  const user = await requireFeature("team");
   if (!["admin", "manager"].includes(user.role)) redirect("/dashboard");
   const { notice, add, q } = await searchParams,
     d = await db(),

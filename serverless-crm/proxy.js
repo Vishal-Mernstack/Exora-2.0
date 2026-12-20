@@ -1,6 +1,14 @@
+import { sameOriginWrite, securityEvent } from "./lib/server/security.js";
 import { NextResponse } from "next/server";
 import { randomBytes } from "node:crypto";
 export function proxy(request) {
+  if (request.method === "POST") {
+    const h = request.headers;
+    if (!sameOriginWrite(h.get("origin"), h.get("host"), h.get("sec-fetch-site"))) {
+      securityEvent("origin.denied");
+      return new NextResponse("Forbidden", { status: 403 });
+    }
+  }
   // Panel handlers send their own script-free, same-origin frame policy.
   if (/^\/panels\/(hr|tasks|sales)\/?$/.test(request.nextUrl.pathname)) return NextResponse.next();
   const nonce = randomBytes(18).toString("base64"),

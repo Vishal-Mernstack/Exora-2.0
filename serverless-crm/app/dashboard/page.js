@@ -1,3 +1,5 @@
+import { Widget } from "./widgets.js";
+import { allowed, dashboardFor } from "../../lib/features.mjs";
 import { Suspense } from "react";
 import { CommandBox } from "../command-box.js";
 import { requireUser } from "../../lib/server/auth.js";
@@ -53,71 +55,115 @@ export default async function Dashboard({ searchParams }) {
   const user = await requireUser(),
     { notice } = await searchParams;
   const manage = canManage(user),
-    student = user.role === "student";
-  const scope =
-    user.role === "admin" ? "All departments" : manage ? "Your department" : "Your workspace";
-  const today = new Date().toLocaleDateString("en-GB", {
-    timeZone: "Asia/Kolkata",
-    weekday: "long",
-    day: "numeric",
-    month: "long",
-  });
+    { kind, title, subtitle } = dashboardFor(user);
+  const can = (id) => allowed(user, id);
+  const hr = ["hr", "recruiter"].includes(kind),
+    admin = kind === "admin",
+    personal = !manage;
+  const today = displayDay(dayKey(), true);
+  const pipeline = can("referrals") && (hr || admin);
+  const overview = panels.filter((item) => can(item.url));
+  if (kind !== "sales" && !admin)
+    overview.sort((a, b) => Number(a.id === "sales") - Number(b.id === "sales"));
+  const work = can("tasks") && (
+    <Suspense
+      fallback={
+        <section className="panel" aria-busy="true">
+          Loading tasks…
+        </section>
+      }
+    >
+      <WorkList user={user} />
+    </Suspense>
+  );
+  const attendance = can("attendance") && <Widget type="attendance" user={user} />;
+  const load = can("tasks") && can("team") && <Widget type="load" user={user} />;
+  const brief = manage && !hr && can("leads") && can("tasks") && (
+    <Suspense
+      fallback={
+        <section className="panel" aria-busy="true">
+          Loading priorities…
+        </section>
+      }
+    >
+      <Brief user={user} notice={notice} />
+    </Suspense>
+  );
   return (
     <Shell user={user} active="dashboard">
       <Header
-        title="Dashboard"
+        title={title}
         sub={
           <>
+            {subtitle} <span className="divider">·</span>
             <Icon name="calendar" size={15} />
-            {today} <span className="divider">·</span> {scope}
+            {today} IST
           </>
         }
       >
-        {manage ? (
-          <>
-            <NewLink href="/tasks?new=1" secondary>
-              Assign task
-            </NewLink>
-            <NewLink href="/leads?new=1">Add lead</NewLink>
-          </>
-        ) : (
-          <a className="button" href="/attendance">
-            <Icon name="attendance" />
-            My attendance
+        {admin && (
+          <a className="button quiet" href="/access">
+            <Icon name="access" size={16} />
+            Feature access
           </a>
+        )}
+        {can("chat") && (
+          <a className="button quiet" href="/chat">
+            <Icon name="chat" size={16} />
+            Ask AI
+          </a>
+        )}
+        {hr && can("referrals") ? (
+          <NewLink href="/referrals?new=1">Refer a candidate</NewLink>
+        ) : manage && can("tasks") ? (
+          <NewLink href="/tasks?new=1">Assign task</NewLink>
+        ) : (
+          can("tasks") && (
+            <a className="button" href="/tasks">
+              <Icon name="board" size={16} />
+              My board
+            </a>
+          )
+        )}
+        {manage && can("leads") && (admin || kind === "sales") && (
+          <NewLink href="/leads?new=1" secondary>
+            Add lead
+          </NewLink>
         )}
       </Header>
       <Notice notice={notice} />
-      <div className={"domain-grid " + user.role}>
-        {panels
-          .filter((item) => (student ? item.id === "tasks" : item.id !== "hr" || manage))
-          .map((item) => (
+      {hr && (pipeline || attendance) && (
+        <div className="role-grid">
+          {pipeline && <Widget type="hiring" user={user} />}
+          {attendance}
+        </div>
+      )}
+      {overview.length > 0 && (
+        <div className="module-grid">
+          {overview.map((item) => (
             <Panel key={item.id} item={item} />
           ))}
-      </div>
-      <div className={"focus-grid " + user.role}>
-        <Suspense
-          fallback={
-            <section className="panel" aria-busy="true">
-              Loading tasks…
-            </section>
-          }
-        >
-          <WorkList user={user} />
-        </Suspense>
-        {!student && (
-          <Suspense
-            fallback={
-              <section className="panel" aria-busy="true">
-                Loading brief…
-              </section>
-            }
-          >
-            <Brief user={user} notice={notice} />
-          </Suspense>
-        )}
-      </div>
-      <CommandBox user={user} />
+        </div>
+      )}
+      {(work || (personal && !hr && attendance)) && (
+        <div className="role-grid">
+          {work}
+          {personal && !hr ? attendance : hr ? load : brief || load}
+        </div>
+      )}
+      {!hr && manage && (attendance || (brief && load) || pipeline) && (
+        <div className="role-grid extra">
+          {brief && load}
+          {attendance}
+          {pipeline && <Widget type="hiring" user={user} />}
+        </div>
+      )}
+      {can("commands") && <CommandBox user={user} />}
+      {!overview.length && !attendance && !pipeline && !can("commands") && (
+        <section className="panel">
+          No dashboard panels are enabled. Your administrator can change feature access.
+        </section>
+      )}
     </Shell>
   );
 }

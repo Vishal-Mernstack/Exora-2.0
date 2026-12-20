@@ -1,4 +1,4 @@
-import { requireUser } from "../../lib/server/auth.js";
+import { requireFeature } from "../../lib/server/auth.js";
 import { db } from "../../lib/server/db.js";
 import { canManage, validDay, dayKey } from "../../lib/policy.mjs";
 import { register, attendanceStates } from "../../lib/server/attendance.js";
@@ -35,7 +35,7 @@ function selectedDay(value, today) {
   }
 }
 export default async function Attendance({ searchParams }) {
-  const user = await requireUser(),
+  const user = await requireFeature("attendance"),
     q = await searchParams,
     today = dayKey(),
     day = selectedDay(q.day, today),

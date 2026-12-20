@@ -1,6 +1,6 @@
 import "server-only";
 import { randomBytes } from "node:crypto";
-import { canManage } from "../policy.mjs";
+import { allowed } from "../features.mjs";
 
 const names = { hr: "Human resources", sales: "Sales pipeline", tasks: "Task progress" };
 
@@ -160,7 +160,7 @@ export async function servePanel(
       const user = await authenticate();
       if (!user || user.needsPasswordChange)
         return frame(panel, "<p>Sign in again to view this panel.</p>", 401);
-      if ((panel === "hr" && !canManage(user)) || (user.role === "student" && panel !== "tasks"))
+      if (!allowed(user, { hr: "team", sales: "leads", tasks: "tasks" }[panel]))
         return frame(panel, "<p>Access restricted.</p>", 403);
       const key = panel.toUpperCase() + "_PANEL_";
       if (env[key + "DISABLED"] === "true") throw new Error("Disabled");

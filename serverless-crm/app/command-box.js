@@ -1,13 +1,14 @@
+import { allowed } from "../lib/features.mjs";
 import { preview } from "./operations.js";
 import { canManage } from "../lib/policy.mjs";
 import { Icon } from "./icons.js";
 export function CommandBox({ user, expanded = false, example }) {
-  const manage = canManage(user),
-    staff = user.role !== "student";
+  const manage = canManage(user) && allowed(user, "tasks"),
+    staff = allowed(user, "referrals") && allowed(user, "leads");
   const hints = [
     ...(manage
       ? [
-          ["Assign a task", 'Assign "Call back new leads" to Priya by tomorrow'],
+          ["Assign a task", 'Assign "Prepare the weekly report" to Priya by tomorrow'],
           ["Assign to a student", "Give student Aarav a task: submit the portfolio by tomorrow"],
           ["Transfer a task", 'Reassign "Submit the portfolio" to student Isha'],
         ]
@@ -18,9 +19,15 @@ export function CommandBox({ user, expanded = false, example }) {
           ["Request a call", "Ask HR to call Noor Khan"],
         ]
       : []),
-    ["Start attendance", "Check me in"],
-    ["Finish attendance", "End my shift"],
+    ...(allowed(user, "attendance")
+      ? [
+          ["Start attendance", "Check me in"],
+          ["Finish attendance", "End my shift"],
+        ]
+      : []),
   ];
+  if (!hints.length)
+    return <p className="panel">No commands are available for your enabled features.</p>;
   const value =
     typeof example === "string" && /^[0-6]$/.test(example) ? hints[Number(example)]?.[1] : "";
   return (

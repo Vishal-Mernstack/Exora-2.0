@@ -1,4 +1,5 @@
 import "server-only";
+import { allowPlan, check, allowed } from "../features.mjs";
 import { isDeepStrictEqual } from "node:util";
 import { scope, canManage, canAssign, validDay, textField } from "../policy.mjs";
 import { oid } from "./db.js";
@@ -71,6 +72,7 @@ async function taskPlan(d, user, input) {
 }
 
 async function planFor(d, user, input, now) {
+  allowPlan(user, input.kind);
   switch (input.kind) {
     case "assign":
     case "transfer":
@@ -88,6 +90,7 @@ async function planFor(d, user, input, now) {
 function draftFilter(user, now) {
   scope(user);
   return {
+    ...(!allowed(user, "commands") ? { manual: true } : {}),
     ownerId: user.id,
     authVersion: user.authVersion,
     role: user.role,
@@ -96,37 +99,51 @@ function draftFilter(user, now) {
   };
 }
 
-export async function prepare(d, user, input, now = new Date()) {
+export async function prepare(d, user, input, now = new Date(), manual = false) {
+  if (!manual) check(user, "commands");
+  else if (!["transfer", "refer", "newCandidate"].includes(input.kind)) refuse("forbidden");
   const plan = await planFor(d, user, input, now);
   const result = await d
     .collection("commandDrafts")
-    .insertOne({ ...draftFilter(user, now), plan, expiresAt: new Date(now.getTime() + 5 * 60000) });
+    .insertOne({
+      ...draftFilter(user, now),
+      ...(manual ? { manual: true } : {}),
+      plan,
+      expiresAt: new Date(now.getTime() + 5 * 60000),
+    });
   return String(result.insertedId);
 }
 export async function readDraft(d, user, id, now = new Date()) {
-  return d
+  const draft = await d
     .collection("commandDrafts")
     .findOne({ _id: oid(id), ...draftFilter(user, now) }, { projection: { plan: 1 } });
+  if (draft) {
+    try {
+      allowPlan(user, draft.plan.kind);
+    } catch {
+      return null;
+    }
+  }
+  return draft;
 }
 
 async function saveTask(d, user, plan, now) {
   const { ownerId, departmentId, title, dueDate } = plan;
-  await d
-    .collection("tasks")
-    .insertOne({
-      title,
-      dueDate,
-      ownerId,
-      departmentId,
-      status: "open",
-      version: 1,
-      createdAt: now,
-      updatedAt: now,
-      history: [{ at: now, actorId: user.id, kind: "created", ownerId, status: "open" }],
-    });
+  await d.collection("tasks").insertOne({
+    title,
+    dueDate,
+    ownerId,
+    departmentId,
+    status: "open",
+    version: 1,
+    createdAt: now,
+    updatedAt: now,
+    history: [{ at: now, actorId: user.id, kind: "created", ownerId, status: "open" }],
+  });
 }
 
 export async function assignTask(d, user, input) {
+  allowPlan(user, "assign");
   const plan = await taskPlan(d, user, {
     kind: "assign",
     ownerId: input.ownerId,
@@ -146,22 +163,20 @@ async function transferTask(d, user, plan, now) {
     toOwnerId: ownerId,
     toDepartmentId: departmentId,
   };
-  const result = await d
-    .collection("tasks")
-    .updateOne(
-      {
-        _id: oid(taskId),
-        ...scope(user),
-        version,
-        ownerId: fromOwnerId,
-        status: { $ne: "completed" },
-      },
-      {
-        $set: { ownerId, departmentId, updatedAt: now },
-        $inc: { version: 1 },
-        $push: { history: { $each: [history], $slice: -100 } },
-      },
-    );
+  const result = await d.collection("tasks").updateOne(
+    {
+      _id: oid(taskId),
+      ...scope(user),
+      version,
+      ownerId: fromOwnerId,
+      status: { $ne: "completed" },
+    },
+    {
+      $set: { ownerId, departmentId, updatedAt: now },
+      $inc: { version: 1 },
+      $push: { history: { $each: [history], $slice: -100 } },
+    },
+  );
   if (result.modifiedCount !== 1) refuse("stale");
 }
 

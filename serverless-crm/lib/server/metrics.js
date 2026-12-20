@@ -1,4 +1,5 @@
 import "server-only";
+import { check } from "../features.mjs";
 import { db } from "./db.js";
 import { scope, dayKey, LEAD_STATES, TASK_STATES, STAFF } from "../policy.mjs";
 
@@ -8,6 +9,8 @@ const group = { _id: "$status", count: { $sum: 1 } };
 
 // Each domain uses a single bounded query. A task's status and overdue flag come from the same read.
 export async function panelMetrics(panel, user, signal, today = dayKey(), connect = db) {
+  if (["hr", "sales", "tasks"].includes(panel))
+    check(user, { hr: "team", sales: "leads", tasks: "tasks" }[panel]);
   const filter = scope(user);
   if (user.role === "student" && panel !== "tasks") throw new Error("Forbidden");
   const options = { maxTimeMS: 1800, signal };

@@ -8,13 +8,7 @@ export default function ErrorScreen({ reset }) {
         <button onClick={reset}>Retry</button>
         <nav aria-label="Workspace recovery">
           <a className="link" href="/dashboard">
-            Overview
-          </a>
-          <a className="link" href="/leads">
-            Leads
-          </a>
-          <a className="link" href="/tasks">
-            Tasks
+            Dashboard
           </a>
           <a className="link" href="/login">
             Sign in
