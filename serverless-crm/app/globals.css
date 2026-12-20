@@ -43,3 +43,18 @@ aside{overflow-y:auto}
 .table-wrap td .stack{min-width:190px;max-width:275px}
 .inline-form{flex-wrap:wrap}
 @media(max-width:760px){.command-form{display:grid;grid-template-columns:minmax(0,1fr)}.command-form input{font-size:16px}.review-card dl{grid-template-columns:minmax(0,1fr);gap:6px}.review-card dd{margin-bottom:10px}}
+@media(max-width:680px){
+  aside nav{display:flex;flex-wrap:wrap;overflow:visible;gap:3px}
+  aside nav a{padding:9px 8px;font-size:13px;white-space:nowrap}
+  .register,.register tbody{display:block;width:100%}
+  .register thead{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+  .register tr{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:11px 8px;padding:14px 0;border-bottom:1px solid var(--line)}
+  .register tr:last-child{border:0;padding-bottom:0}
+  .table-wrap .register td{padding:0;min-width:0;border:0;grid-column:span 3}
+  .table-wrap .register td[data-label]{grid-column:span 2;font-size:13px}
+  .register td[data-label]::before{display:block;content:attr(data-label);color:var(--muted);font-size:11px;margin-bottom:6px}
+  .register td details{min-width:0}
+  .table-wrap .register td.day-tools{grid-column:1/-1}
+  .register .day-tools:not(:has(details)){display:none}
+  .register .day-tools details{color:var(--accent)}
+}

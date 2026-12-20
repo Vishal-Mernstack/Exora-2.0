@@ -19,9 +19,11 @@ function Times({ record }) {
   const minutes = record?.checkOut ? Math.floor((record.checkOut - record.checkIn) / 60000) : null;
   return (
     <>
-      <td>{time(record?.checkIn)}</td>
-      <td>{time(record?.checkOut)}</td>
-      <td>{minutes == null ? "—" : Math.floor(minutes / 60) + "h " + (minutes % 60) + "m"}</td>
+      <td data-label="In">{time(record?.checkIn)}</td>
+      <td data-label="Out">{time(record?.checkOut)}</td>
+      <td data-label="Duration">
+        {minutes == null ? "—" : Math.floor(minutes / 60) + "h " + (minutes % 60) + "m"}
+      </td>
     </>
   );
 }
@@ -115,7 +117,7 @@ export default async function Attendance({ searchParams }) {
             check-outs cannot be overwritten.
           </small>
         )}
-        <table>
+        <table className="register">
           <thead>
             <tr>
               <th>Member</th>
@@ -127,11 +129,19 @@ export default async function Attendance({ searchParams }) {
             </tr>
           </thead>
           <tbody>
+            {!rows.length && (
+              <tr>
+                <td colSpan={manager ? 6 : 5}>No active accounts on this date.</td>
+              </tr>
+            )}
             {rows.map((r) => (
               <tr key={r.id}>
                 <td>
                   <b>{r.name}</b>
-                  <small>{r.role}</small>
+                  <small>
+                    {r.role}
+                    {manager ? " · " + r.email : ""}
+                  </small>
                 </td>
                 <td>
                   <State status={r.status} />
@@ -149,7 +159,7 @@ export default async function Attendance({ searchParams }) {
                 </td>
                 <Times record={r.record} />
                 {manager && (
-                  <td>
+                  <td className="day-tools">
                     {r.editable ? (
                       <details>
                         <summary>Mark day</summary>
@@ -183,7 +193,7 @@ export default async function Attendance({ searchParams }) {
         {!recent.length ? (
           <small>No attendance entries yet.</small>
         ) : (
-          <table>
+          <table className="register">
             <thead>
               <tr>
                 <th>Day</th>
@@ -196,7 +206,9 @@ export default async function Attendance({ searchParams }) {
             <tbody>
               {recent.map((r) => (
                 <tr key={r.day}>
-                  <td>{r.day}</td>
+                  <td>
+                    <b>{r.day}</b>
+                  </td>
                   <td>
                     <State status={r.status} />
                   </td>

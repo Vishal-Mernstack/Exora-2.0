@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import { databaseClient } from "../lib/database.mjs";
-import { installSchemas } from "../scripts/schema.mjs";
+import { installSchemas, collections } from "../scripts/schema.mjs";
 import { buildBrief } from "../lib/server/openrouter.js";
 import { panelMetrics } from "../lib/server/metrics.js";
 import { scope } from "../lib/policy.mjs";
@@ -134,7 +134,24 @@ try {
     await assert.rejects(installSchemas(preflight), /Incompatible records in leads/);
     assert.equal((await preflight.listCollections().toArray()).length, 1);
     await preflight.collection("leads").deleteOne({ bad: true });
+    // Simulate the last released schemas and ensure the exact upgrade works in place.
+    const priorUsers = structuredClone(collections.users);
+    priorUsers.properties.role.enum = ["admin", "manager", "employee"];
+    const priorTasks = structuredClone(collections.tasks);
+    const oldHistory = priorTasks.properties.history.items.properties;
+    oldHistory.kind.enum = ["created", "status"];
+    for (const field of ["fromOwnerId", "toOwnerId", "fromDepartmentId", "toDepartmentId"])
+      delete oldHistory[field];
+    await preflight.createCollection("users", { validator: { $jsonSchema: priorUsers } });
+    await preflight.createCollection("tasks", { validator: { $jsonSchema: priorTasks } });
+    await preflight.collection("users").insertOne(admin);
+    await preflight.collection("tasks").insertOne({ ...task });
     await installSchemas(preflight);
+    assert.equal((await preflight.collection("users").findOne({ _id: admin._id })).role, "admin");
+    assert.equal(await preflight.collection("tasks").countDocuments({ title: task.title }), 1);
+    for (const item of await preflight.listCollections().toArray()) {
+      assert.deepEqual(item.options.validator.$jsonSchema, collections[item.name]);
+    }
     await assert.rejects(preflight.collection("leads").insertOne({ bad: true }), invalid);
   } finally {
     await preflight.dropDatabase();

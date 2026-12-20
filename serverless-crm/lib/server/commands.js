@@ -110,7 +110,10 @@ export function parseCommand(input, now = new Date()) {
   const s = textField(input, 420)
     .replace(/\s+/gu, " ")
     .replace(/[.!?]+$/, "")
-    .replace(/^(?:(?:please|kindly|can you|could you|would you|i want to|exora)[, ]+)+/i, "");
+    .replace(
+      /^(?:(?:please|kindly|can you|could you|would you|i want you to|i want to|exora)[, ]+)+/i,
+      "",
+    );
   if (
     /\b(?:don't|don’t|do not|never|cancel|undo|instead|except|not)\b/i.test(s) ||
     /(?:;|\band(?: then)?\s+(?:assign|reassign|send|refer|clock|check|transfer|move|give|ask|mark)\b)/i.test(
@@ -192,11 +195,11 @@ export function parseCommand(input, now = new Date()) {
         /^(?:assign|give|schedule|create|set up) (?:(?:a |the )?task )?(?:to|for) (.+?)\s*:\s*(.+)$/i,
       ) ||
       body.match(
-        /^(?:assign|give|schedule|create|set up) (?:a |the )?task (?:to|for) (.+?) (?:to |called |named )(.+)$/i,
+        /^(?:assign|give|schedule|create|set up) (?:a |the )?task (?:to|for) (.+?) (?:to |for |called |named )(.+)$/i,
       ) ||
       body.match(/^(?:ask|tell|remind|have) (.+?) to (.+)$/i) ||
       body.match(
-        /^(?:give|assign) (?!a task |the task |task )(.+?) (?:a )?task(?:\s+to\s+|:\s*|\s+)(.+)$/i,
+        /^(?:give|assign) (?!a task |the task |task )(.+?) (?:(?:a|the) )?task(?:\s+(?:of|to)\s+|:\s*|\s+)(.+)$/i,
       ) ||
       body.match(/^(?:assign|give) (?!(?:(?:a |the )?task)\b)([^:]+?)\s*:\s*(.+)$/i);
     if (recipientFirst) return task(kind, recipientFirst[1], recipientFirst[2], dueDate);

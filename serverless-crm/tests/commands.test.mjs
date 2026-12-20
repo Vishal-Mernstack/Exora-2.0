@@ -28,6 +28,8 @@ test("recipient first and task first preserve names, titles and IST deadlines", 
     "Create a task for student Riya: Submit CV tomorrow",
     "Please assign a task to student Riya to Submit CV tomorrow",
     "Give a task to student Riya: Submit CV by 2027-01-02",
+    "I want you to give student Riya the task of Submit CV by tomorrow",
+    "Give task to student Riya for Submit CV tomorrow",
     "Ask student Riya to Submit CV tomorrow",
     "Assign the task Submit CV to student Riya tomorrow",
   ])

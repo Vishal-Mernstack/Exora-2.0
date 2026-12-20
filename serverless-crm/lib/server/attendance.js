@@ -88,7 +88,7 @@ export async function register(d, user, day) {
     d
       .collection("users")
       .find(managed ? { active: true, ...filter } : { _id: oid(user.id), active: true }, {
-        projection: { name: 1, role: 1, departmentId: 1, createdAt: 1 },
+        projection: { name: 1, email: 1, role: 1, departmentId: 1, createdAt: 1 },
       })
       .sort({ name: 1, _id: 1 })
       .limit(301)
@@ -114,6 +114,7 @@ export async function register(d, user, day) {
       return {
         id,
         name: person.name,
+        email: person.email,
         role: person.role,
         record,
         status: record?.status || "unmarked",
