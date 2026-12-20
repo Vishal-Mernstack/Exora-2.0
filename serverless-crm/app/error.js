@@ -1,2 +1,26 @@
-'use client';
-export default function ErrorScreen({reset}){return <main className="auth-wrap"><div className="auth-panel"><h1>Workspace unavailable</h1><p>Try again or ask your administrator to check the database configuration.</p><button onClick={reset}>Retry</button><a href="/login">Back to login</a></div></main>}
+"use client";
+export default function ErrorScreen({ reset }) {
+  return (
+    <main className="auth-wrap">
+      <section className="auth-panel" role="alert">
+        <h1>This workspace is unavailable</h1>
+        <p>Your other workspaces may still be available.</p>
+        <button onClick={reset}>Retry</button>
+        <nav aria-label="Workspace recovery">
+          <a className="link" href="/dashboard">
+            Overview
+          </a>
+          <a className="link" href="/leads">
+            Leads
+          </a>
+          <a className="link" href="/tasks">
+            Tasks
+          </a>
+          <a className="link" href="/login">
+            Sign in
+          </a>
+        </nav>
+      </section>
+    </main>
+  );
+}

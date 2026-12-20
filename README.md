@@ -1,5 +1,7 @@
 # Exora 2.0
 
+See the [dashboard architecture and outage drill](serverless-crm/PANELS.md) for HR, sales and task isolation.
+
 This branch contains two independent Next.js applications.
 
 | Directory | Application | Storage |

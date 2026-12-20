@@ -1,5 +1,7 @@
 # EXORA — Serverless CRM (lean MVP)
 
+See the [dashboard architecture and outage drill](PANELS.md) for HR, sales and task isolation.
+
 This directory contains a separate Next.js app for shared sales and task management. The repository root runs the original Exora ERP demo. The CRM starts with a new database and does not import browser demo records. Run the commands below from `serverless-crm/`.
 
 ## Scope
